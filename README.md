@@ -1,227 +1,173 @@
-<div align="center">
+# Recommending the Starting Eleven: Counterfactual Lineups from Event and Tracking Data
 
-<img src="docs/assets/logo.svg" alt="EXTRA" width="560">
+Code for the paper. This repository is anonymized for double-blind review.
 
-## Recommending the Starting Eleven: Counterfactual Lineups from Event and Tracking Data
+The pipeline labels the phases of play in every tracked match, counts each team's **phase points** (how far it gets through
+build-up, create and finish to a shot, per attacking phase, and what it concedes in the paired defending phases), turns every
+player's past matches into a 72-row input tensor (events, goalkeeping and tracking rows over 12 zones and 10 phases), trains a
+model that forecasts the phase points of both teams from the two elevens and the teams' records, and recommends the eleven and
+formation with the highest predicted points difference under penalties for positional fit, role balance, formation habit and the
+league's foreign-player rule. The recommendations are then evaluated against what the coaches fielded.
 
-*Code name: EXTRA (EventXI with TRAcking)*
+## Data
 
-**EXTRA (EventXI with TRAcking) turns the optical tracking that clubs already collect into a pre-match input for choosing the starting eleven.**
+The event and tracking data of K League 1 and K League 2 (2024-2026) are licensed from the league's data provider and are
+**not** included; neither are the commercial phase-of-play labels used to train the phase classifier, the player nationality
+table, any intermediate table, trained weights or outputs. The code reads and writes every file under the roots configured in
+`repo_paths.py`:
 
-[![License](https://img.shields.io/badge/code-MIT-blue.svg)](#license)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-%E2%89%A52.0-orange.svg)](https://pytorch.org/)
-[![Venue](https://img.shields.io/badge/SSAC-2027%20abstract-lightgrey.svg)](#citation)
-[![Data](https://img.shields.io/badge/data-not%20included-red.svg)](#data-availability)
+| Variable | Content |
+|---|---|
+| `REPO_ROOT` | this repository (default: the folder of `repo_paths.py`) |
+| `DATA_ROOT` | all intermediate and final outputs (default `<repo>/model_data`); the scripts create the sub-folders they write |
+| `RAW_ROOT` | raw provider files, one folder per league, season and match (event, tracking, line-up and match files) |
+| `UPSTREAM_ROOT`, `UPSTREAM_VAEP` | per-season SPADL actions, VAEP, xT and match, player and team tables of the earlier event pipeline (rebuilt for the new 2026 matches by `pipe/ingest26/`) |
+| `LEGACY_ROOT` | the 2021-2025 match tables and raw files in the older folder layout |
+| `TRK_OUT` | outputs of the tracking modules in `tracking/` |
+| `PRESS_ROOT` | per-match lists of strong-pressure situations from the pressure detector |
+| `OBSO_ROOT` | `data/static/Transition_gauss.csv` of the public OBSO implementation |
+| `TMPDIR`, `SCRATCH_DIR` | temporary and scratch files |
 
-[Why EXTRA](#why-extra) · [Applications](#applications) · [Features](#features) · [Architecture](#architecture) · [Extension](#how-extra-extends-eventxi) · [Results](#results) · [Phases](#phase-definitions) · [Install](#installation) · [Reproduce](#reproducing-the-abstract) · [Layout](#repository-layout) · [Roadmap](#roadmap) · [Citation](#citation)
+Set `PYTHONPATH=$REPO_ROOT` so that every script finds `repo_paths.py` and `trk_paths.py`. The shell drivers read
+`REPO_ROOT`, `DATA_ROOT` and `PYTHON` (the interpreter, default `python`) and stop if a root they need is unset.
 
-</div>
+## Environment
 
----
+Python 3.10.13 with the packages in `requirements.txt`. Model training used one NVIDIA RTX A6000 per run; the tracking
+steps and the recommendation run on CPU (one recommendation, i.e. the eleven, the formation and the phase cards for one
+team-match, takes about 0.3-0.5 s on one CPU core).
 
-Clubs choose a starting eleven every match, and the choice is **counterfactual by nature**:
-staff must judge elevens that have never played together. Clubs now record optical tracking,
-yet published lineup models mostly rate players from on-ball events and miss the off-ball
-work that changes with the phase of play.
+Many scripts print log messages and write check tables with Korean labels; they do not affect any result.
 
-This repository holds a lineup recommender that learns from both sources:
+## Pipeline and run order
 
-- **Event data** tells the recommender what each candidate adds **on the ball** in each pitch zone.
-- **Tracking** tells it whether the eleven covers the **off-ball work** each phase demands —
-  pressing, holding the line, recovering in transition.
+Each step is listed with its entry script(s); the drivers (`*.sh`) give the exact arguments used for the paper.
 
-The model scores every squad member from their own past matches, so it can evaluate
-elevens that never played together; the same scores drive a constrained recommender
-whose output staff review before kick-off. In the code, the event-only model is
-**EventXI** and the event + tracking model is **EXTRA**.
+**1. Raw data and event features** (`pipe/ingest26/`, `pipe/tensor/vendor/`, `src/phase_v2/`)
+- New 2026 matches: `build_v1_new.py` (match tree and player identities) → `vaep_xg_new.py spadl | vaep | vaep_saved | xg`
+  (SPADL actions, VAEP and xG with the vendored earlier event pipeline in `pipe/ingest26/orig/`) → `run_downstream.sh`
+  (`src/phase_v2/tag_events.py`, `merge_view.py` = the merged 2021-2026 view, `downstream26.py labels | det | po | runs | gk`)
+  → `run_bundle.sh` (`bundle26_setup.py`; `labels_main/`, `labels_ctrl/`, `tensor_copy/` are copies of `pipe/labels/` and
+  `pipe/tensor/` that differ only in their paths). Checks: `audit_tracking.py`, `check_lineups.py`, `check_k1_stable.py`,
+  `analyze_shift.py`, `compare26.py`, `compare_bundle26.py`.
+- The SPADL converter for the provider's events is `pipe/tensor/vendor/datatools/representation/spadl/bepro.py`.
 
-## Why EXTRA
+**2. Phase classifier** (`model/`, `tracking/`)
+- Five attacking phases from frame-level features: `model/phase5/` (`p5lib.py`, `train5.py`, `eval5.py`, driver `run5.sh`).
+- Retraining of the event detectors and the phase model on the 2024-25 labelled matches and their application to all matches:
+  `model/cls2425/` (`ssac_env.py` sets the paths of the tracking modules; `chain_det.sh`, `chain_phase.sh`, `chain_after.sh`,
+  `prod26.py` for 2026), the five-fold chain for the labelled 2024 matches `model/cls5f/` (`chain5.sh`, `chain5_s12.sh`),
+  set plays `model/phase_sp/sp_lib.py`, and `model/run26_phase.py`, `model/run26_det.py`.
+- Tracking modules (alignment, event detectors, phase rules and features): `tracking/phase_v2`, `tracking/phase_v3`,
+  `tracking/phase_v4`, with their paths in `trk_paths.py`.
 
-| | Ours: event data (EventXI) | **Ours: event + tracking data (EXTRA)** |
+**3. Phase labels and phase points** (`pipe/labels/`, `pipe/fix1119/`)
+- `run_after_phase.sh` → `run_merge.sh` → `run_fix.sh`: `mark_excluded.py`, `lineups.py`, `phase_smooth.py` (raw → smooth →
+  merge → clear), `attempts.py`, `points.py` (phase points), `points_eval.py`, `exp_share.py`, `select_merge.py`,
+  `select_lambda.py` (shared code `lablib.py`); checks `check_repro.py`, `check_sc_counts.py`, `check_sc_outcomes.py`, `report_g1.py`.
+- Data fixes (ball coordinates of two matches, two matches removed) and the rerun of the label steps: `pipe/fix1119/`
+  (`ball_flip.py`, `fix_games.py`, `setup_views.py`, `copy_labels.py`, `splice.py`, `redirect.py`, `run_script.py`,
+  `run_bundle.sh`; `labels_fix/` is a path-only copy of `pipe/labels/`).
+
+**4. Input rows** (`pipe/tensor/`, `pipe/values/`, `pipe/press/`, `pipe/defcon/`)
+- Row table `config.py` (E01-E46 events, G01-G05 goalkeeping, T01-T21 tracking), `events.py`, `tracking.py`, `phase.py`,
+  `zones.py`, `assemble.py`, `build.py units | tensor`, detector re-run `detect5.py`; the final tensor with the pressing and
+  off-ball defence rows: `build_v3.py`.
+- Values (`pipe/values/`): xT `xt_fit.py`, `xtlib.py`; passing options `po_values.py`; runs (OBSO) `run_obso.py`;
+  goalkeeping `gk_values.py`; `env.py` puts `pipe/values/orig/` (copies of three tracking modules with their paths adapted)
+  first on the import path.
+- Pressing rows (`pipe/press/`): strong-pressure situations, counter-press / press / pressure, regains and backward passes,
+  value shares: `build.py`, `prs_lib.py`, `sitx.py`, `values.py`, `model.py`, `train.py`, `splits.py`, `rows_da.py`,
+  `fix1119.py`; drivers `run_full.sh`, `run_rows.sh`, `run_new2026.sh`.
+- Off-ball defence (DEFCON, `pipe/defcon/`): `bepro_defcon.py` (data adapter), `make_features.py`, `make_units.py`,
+  `compact_graphs.py`, `compact_load.py`, `ssac_score.py`, `deliver.py`, `fix1119_rerun.py`, `fix1119_deliver.py`;
+  drivers `full_pipeline.sh`, `train_components.sh`, `score_fit.sh`, `score_parallel.sh`, `finish.sh`, `run_new2026.sh`.
+  These steps need the original DEFCON implementation and its adapted training script (see "Not included").
+
+**5. Team records and Elo**: `pipe/labels/team_terms.py` (past phase points of the team and conceded by the opponent, Elo
+difference, home), run by the drivers of step 3.
+
+**6. Model** (`pipe/player_points/`, `pipe/model/`)
+- Player auxiliary targets: `pipe/player_points/final_build.py` (definitions `final_defs.py`), split into attack and defence
+  by `pipe/model/def_targets.py`.
+- Training of the final model (two seasons, five seeds): `pipe/model/train_points_def.py` via `auxd_run.sh` (leakage check
+  `leak_check_def.py`; `capped.py` / `py_capped.sh` cap the GPU memory); results `auxd_report.py`.
+- Ablations of Table D1: `train_points_def_abl.py` via `auxd_abl.sh` and `auxd_abl2.sh`; results `auxd_abl_report.py`.
+
+**7. Recommender** (`pipe/recommend/`, `pipe/recommend_auxv/`)
+- Cases (squad, opponent eleven, positions, habits): `pipe/recommend/context.py`. Constants: `orig_gain.py` (the scale of the
+  constants carried over from the earlier pipeline) and the constant grid `grid_run.py`, `grid_select.py` (`run_grid.sh`,
+  `run_grid_best.sh`, `run_grid_nat2.sh`).
+- Player tokens and the score scale of the final model: `pipe/recommend_auxv/make_links.py`, `encode_aux.py`, `check_model.py`,
+  `units_aux.py`; settings `AUXTAG=auxdfrn AUXSRC=points_v3_auxd AUXABL=points_v3_auxd_abl` (`aux_tag.py`, `aux_env.py`).
+- Recommendation with the league's foreign-player limit: `pipe/recommend_auxv/frn/rec_run_frn.py` with `recsys_frn.py` and
+  `frn_rules.py`, built on `rec_run_aux.py` and `pipe/recommend/{recsys,scorer,rcommon,rec_run}.py`.
+
+**8. Baselines of Table 3**: `pipe/recommend/baselines/table2_morning.py` (home, past VAEP sum, past minutes, RAPM, linear
+models; default `--hist morning`, the fit behind Table 3, which also writes the fitted constants that the recommender reads through
+`pipe/recommend/baselines/bscore.py`). `pipe/model/table2_points.py` is a later version of the same fit whose VAEP-sum and minutes
+histories count only matches with on-ball actions; it does not give the numbers of Table 3. HIGFormer: `pipe/model/higformer_points.py`
+(settings chosen by its validation grid, `hig_morning.sh`) and the final HIGFormer models `pipe/recommend/higformer/higformer_points.py`
+(`run_train.sh`), its recommendations for Table 4 `t2_swap.py` (`run_t2.sh`); TeamBuilder for Table 4: `pipe/recommend/rec_run.py
+--families teambuilder --part test --const conv`. Team-season columns: `pipe/model/table3_teamseason.py` (Table 3) and
+`pipe/model/tableD1_teamseason.py` (Table D1).
+
+**9. Evaluation (Table 4, absent starters)**: `pipe/recommend/evalc/evalc.py` via `pipe/recommend_auxv/run_eval.sh` and
+`frn/post_frn.sh` writes the table values (`table3_<tag>.{csv,json}` and bootstrap intervals); replacing an absent starter
+(Figure 6): `run_absence.py`, `absence_summary_aux.py` with `pipe/recommend/figcand/absence_recent.py`. Run times:
+`pipe/model/runtime_final.py` (training, forecast and recommendation) and `runtime_absence.py` (ranking replacements).
+The follow-up scripts only set these values next to earlier versions: `post_eval.py` compares them with an earlier draft
+of the paper's tables (read from `paper/build_draft_v4_19.py`, not included) and with earlier evaluation runs;
+`frn/rerun_frn_report.py` (before and after the foreign-player rule) and `rerun_auxd_report.py` (model with VAEP targets
+versus the final model; it also reads the scorer table `plan/sub_losing_scorers.csv` of an earlier analysis, not included)
+write comparison notes under `plan/`.
+
+**10. Figures** (`figures/`, run from that folder; other scripts there are helpers or earlier versions)
+
+| Figure | Script | Data written by |
 |---|---|---|
-| Player evidence | Event channels × pitch-depth bands, pooled over each player's past matches | EventXI **+ phase-organised tracking profiles** |
-| Off-ball work | Not seen | Speed, high-intensity share, pressing engagement and time, per phase and depth band |
-| Output | Outcome prediction from the two elevens + constrained starting-eleven recommendation | Same, with tracking in every player score |
-| Data needed | Event data | Event data + one season of tracking (as in our experiments); the few matches without tracking are flagged |
-| Staff view | Recommended eleven and player scores | Recommended eleven, player scores **and phase profiles** |
+| 1 | `overview/build_v14.sh` (TikZ) | - |
+| 2 | `fig2.py` | `pipe/labels/fig2_possessions.py --pick 165428:4640:195,165320:2354:292,165350:316:218` |
+| 3 | `fig3a_v13.py` | `pipe/recommend_auxv/fig_data_aux.py`; numbers of Section 5.1 `story_fig3.py`, `story_fig3_decomp.py` |
+| 4 | `fig4_ulsan_v5.py` | `pipe/recommend_auxv/frn/opp_examples_triple_detail.py 2025:2354:165326:165386:206638` (search: `opp_examples_triple.py`, `opp_examples_ulsan_third.py`) |
+| 5 | `fig4_v10.py` | `story_v63.py` |
+| 6 | `fig5_v10.py` | `run_absence.py`, `absence_summary_aux.py`, `fig5_data_aux.py` |
+| 7 | `fig6_v13.py` | `pipe/player_points/pred_auxd/make_pred.py` -> `pipe/player_points/final_count.py` -> `AUXTAG=auxd pipe/recommend_auxv/fig6_data_tag.py` |
+| 8 | `fig7_v11.py` | `fig_data_aux.py`; numbers of Section 5.5 `story_anyang35.py` |
+| 9 | `fig8_v13.py` | `story_fig8.py` |
 
-## Applications
+The scripts of `pipe/recommend_auxv/` run through `frn/run_story_frn.py`, which puts the foreign-player version of the recommender
+in place (`frn/post_frn.sh` runs them in order); the figure data land in `figures/data_auxdfrn/` (Figure 7: `figures/data_auxd/`).
 
-- **Pre-match selection** — compare the planned eleven with the recommendation and review each proposed change with its player score and phase profile.
-- **Player recruitment** — search for players by phase-specific work, e.g. who presses and who recovers in transition.
-- **Opponent-specific tactical adjustment** — weight phase profiles by the phase mix expected against a given opponent (roadmap).
-- **Simulation-based coaching** — compare counterfactual elevens before a match.
+**11. Paper numbers** (`paper/`): `data_numbers.py` (Table E1, Table 1 means and the data counts of Sections 3 and the
+appendices), `fig6_strong_weak_thirds.py` and `fig6_strong_weak_halves.py` (checks of Section 5.4), `numbers_*.py` (the few
+text numbers no other script prints), `numbers.csv` (every number of the paper with the step, output file and key that produce
+it) and `check_numbers.py`, which compares them. Report tables and notes are written under `plan/`. See `REPRODUCE.md`.
 
-Recommendations are evaluated here through outcome prediction and an illustrative case;
-a recommendation-level evaluation (score gap against the fielded eleven with a
-previous-eleven placebo) is on the roadmap.
+## Paper item → code
 
-## Features
-
-- **Phase labels from tracking** — every 0.1 s of live play with a clear team in possession is labelled as build-up, settled attack, attacking transition, pressing, settled defence or defensive transition.
-- **Phase profiles per player** — for each phase and each of six pitch-depth bands: time spent, mean speed, high-intensity share (> 5.5 m/s) and pressing engagement.
-- **Drop-in for EventXI** — the six profiles become six new rows of EventXI's player-match tensor (`TRK=1 TRKMODE=phase`); a missing-tracking indicator covers matches without tracking.
-- **One-season training window** — `TRAINFROM` and `HISTFROM` restrict training matches and player histories to seasons with tracking, so no zero-filled history enters the model.
-- **Leakage-safe evaluation** — the 2025 season is held out; player histories use only matches strictly before the target match; a paired match bootstrap gives the uncertainty.
-- **Case-study tooling** — lineup solver, case scan and the three-panel figure (coach's eleven, EventXI, EXTRA).
-
-## Architecture
-
-<p align="center">
-  <img src="docs/assets/architecture.svg" alt="EXTRA architecture: event data and phase profiles from tracking feed the EventXI encoder, which drives outcome prediction and the starting-eleven recommendation" width="760">
-</p>
-
-Blue parts come from EventXI; red parts are what EXTRA adds. Tracking is turned into
-phase labels and per-player phase profiles, which enter EventXI's player-match tensor;
-everything downstream — history pooling, player scores, the eleven-vs-eleven set block
-and the recommender — is EventXI's, so the tracking information reaches every player
-score and the recommended eleven.
-
-## How EXTRA extends EventXI
-
-<p align="center">
-  <img src="docs/assets/tensor.svg" alt="EventXI's player-match tensor with 62 event rows, extended by EXTRA with six phase rows" width="860">
-</p>
-
-EventXI describes each past match of a player as a tensor: **62 event rows × 6 pitch-depth
-bands × 4 faces** (VAEP value, offensive value, defensive value, count; the pass,
-reception, shot and defensive-action rows carry value and count only), alongside an
-8 × 12 zone map and a block of scalar features. EXTRA appends
-**six phase rows** — one per phase of play — on the same depth bands, with the faces
-mean speed, high-intensity share, pressing engagement and minutes, plus a scalar
-missing-tracking indicator in the scalar block. Nothing else in the model changes:
-switching `TRK=1 TRKMODE=phase` on (with EventXI's `FULLCH=1`) turns EventXI into EXTRA.
-
-## Results
-
-2025 season held out (982 team-matches); models trained on 2024 with player
-histories from 2024 on; five-seed averages.
-
-| Model | Out-of-sample R² (npxG difference) |
+| Item | Code |
 |---|---|
-| Season and venue only | 0.049 |
-| Past minutes sum of the fielded eleven | 0.051 |
-| Past VAEP sum of the fielded eleven | 0.081 |
-| Linear model, event features | 0.144 |
-| Ours, event data (EventXI) | 0.162 |
-| **Ours, event + tracking data (EXTRA)** | **0.177** |
+| Phase labels and phase points, Table 1 (levels and mean points) | steps 2-3 (`points.py`, `points_eval.py`), `paper/data_numbers.py` |
+| Table 2 (the 72 input rows) | step 4 (`pipe/tensor/config.py`, `build_v3.py`) |
+| Table 3 (out-of-sample R² per team-match and over team-season averages) | `auxd_run.sh` (our model), `table2_morning.py`, `higformer_points.py` (baselines), `table3_teamseason.py` |
+| Table 4 (recommendation checks) | steps 7-9 (`rec_run_frn.py`, `t2_swap.py`, `rec_run.py`, `evalc.py`) |
+| Table D1 (forecast accuracy by phase, ablations) | `auxd_abl.sh`, `auxd_abl2.sh`, `auxd_abl_report.py`, `tableD1_teamseason.py` |
+| Table E1 (matches by season) | `paper/data_numbers.py` on the tables of steps 1 and 3 |
+| Figures 1-9 | step 10 |
+| Every other number | `paper/numbers.csv`, `REPRODUCE.md` |
 
-The baselines score the coach's fielded eleven: the season-and-venue intercept alone, and the
-summed past minutes or past VAEP of the eleven. Adding tracking improves on the event-only model
-by +0.015 R², a 9% relative gain (positive in 90% of 2,000 paired match-bootstrap resamples; the
-95% interval, [−0.006, +0.038], still includes zero). Across 741 outfield players, even within the same position the players
-with the highest high-intensity share in the attacking phases are largely different
-from those with the highest share in the pressing phase (rank correlations 0.16–0.17).
+## Not included
 
-<p align="center">
-  <img src="docs/assets/case_study.png" alt="Case study: coach's eleven and our two recommendations" width="900">
-</p>
-
-**Case study** — Incheon United vs Seongnam FC, 12 October 2025: the coach's
-declared eleven (left) and our recommendations from event data (middle) and from event and
-tracking data (right), from the same squad and constraints. Blue: added (player score); red:
-dropped; black outline: one model only; rings mark players substituted on or off, with the
-minute. An illustrative example, not evidence of better substitution prediction.
-
-## Phase definitions
-
-| Phase | Rule (team perspective, 10 Hz) |
-|---|---|
-| Build-up | Own possession, ball in the first 40% of the pitch in the attacking direction |
-| Settled attack | Other own possession |
-| Attacking transition | 5 s after winning the ball in play (not after a restart) |
-| Pressing | Opponent possession; two or more players within 10 m of the ball, at least one closing at over 3 m/s |
-| Settled defence | Other opponent possession |
-| Defensive transition | 5 s after losing the ball in play |
-
-Frames with the ball out of play or no clear team in possession are not labelled.
-
-## Installation
-
-```bash
-git clone https://github.com/mself8/Recommending-the-Starting-Eleven-Counterfactual-Lineups-from-Event-and-Tracking-Data.git
-cd Recommending-the-Starting-Eleven-Counterfactual-Lineups-from-Event-and-Tracking-Data
-python -m venv .venv && source .venv/bin/activate
-pip install -r vaep/requirements.txt "torch>=2.0" scipy
-# the case-study figure uses the Noto Sans font (e.g. apt install fonts-noto-core)
-git config core.hooksPath .githooks   # blocks data files from being committed
-```
-
-## Reproducing the abstract
-
-Run from the repository root. Licensed inputs are located with `TRACKING_DIR`
-(per-match `tracking.parquet` / `lineup.json`) and `MATCH_INFO_DIR` (`info.json` with
-pitch size); EventXI's own inputs are described in [README_EventXI.md](README_EventXI.md).
-GPU ids in `tracking/*.sh` are set with `GPU_A`, `GPU_B`, `GPU_C`.
-
-```bash
-bash scripts/01_features.sh                 # EventXI: events -> SPADL/VAEP -> player-match features
-python tracking/phase_tables.py             # phase labels and player/team phase tables
-python tracking/trk_channels.py             # phase profiles -> outputs/trk_channels.parquet
-python tracking/phase_descriptives.py       # phase shares, reliability, within-position rank correlations
-
-bash tracking/run_eventxi_arms.sh           # EventXI vs EXTRA trained on 2021-24 (comparison)
-python tracking/eval_arms.py
-bash tracking/run_eventxi_2024only.sh       # EventXI vs EXTRA, train 2024 / test 2025, 5 seeds
-python tracking/eval_2024only.py            # Table 1 (TRAINFROM=2024 HISTFROM=2024)
-python tracking/baselines_2024only.py        # Table 1 naive baselines (season/venue, past minutes, past VAEP)
-
-python case_study/prepare_lineup_cases.py   # announced squads, past-only positions
-python case_study/score_lineup.py event --h24 --limit 1000
-python case_study/score_lineup.py phase --h24 --limit 1000
-SUF=_h24 python case_study/scan_coach_cases.py 0 1
-SUF=_h24 python case_study/coach_case_figure.py --pin 165733:4646   # case-study figure
-```
-
-**Reproducibility status.** The EXTRA stages — tracking tables, training, evaluation and
-the case study — run from the outputs of the EventXI feature stage. The EventXI feature
-stage itself (`scripts/01_features.sh`) does not yet regenerate every intermediate file
-from raw data: a few inputs (raw lineup extraction, player-ID bridge seed files, a merged
-goalkeeper feature table and the pre-match VAEP source table) have no producer script in
-this release, and some steps need reordering. These are listed in the roadmap and will be
-fixed in a later release.
-
-| Abstract | Script |
-|---|---|
-| Table 1 (2025 held-out R²) | `tracking/eval_2024only.py`, `tracking/baselines_2024only.py` |
-| Within-position rank correlations | `tracking/phase_descriptives.py` |
-| Figure 1 (case study) | `case_study/coach_case_figure.py` |
-| All three, in one place | [`notebooks/reproduce_abstract.ipynb`](notebooks/reproduce_abstract.ipynb) |
-
-## Data availability
-
-**No data are included.** The K League event, lineup and tracking data are licensed from
-the league's official data provider and cannot be redistributed. The repository contains
-no raw, intermediate or final data and no model checkpoints; `.gitignore` and
-`.githooks/pre-commit` block them from being committed. The scripts document the expected
-inputs so that the pipeline can be run on equivalent data.
-
-## Repository layout
-
-```
-experiments/  gnn/  scripts/  vaep/   EventXI (README_EventXI.md) + TRK / TRAINFROM / HISTFROM options
-tracking/     phase labels, phase profiles, descriptive statistics, training runs, evaluation
-case_study/   player scores, lineup solver, case scan, case-study figure
-notebooks/    reproduce_abstract.ipynb — Table 1, rank correlations and the case-study figure
-docs/assets/  logo and README figure
-```
-
-Comments and docstrings are partly in Korean.
-
-## Roadmap
-
-- Bring seasons without tracking back into training with a learned missing-data model.
-- Weight phase profiles by the phase mix a team is expected to play against a given opponent.
-- Evaluate recommended elevens against match outcomes: score gap between the recommended and fielded eleven, with a previous-eleven placebo and simple selection rules (past minutes, past VAEP).
-- Align the case-study recommender with the EventXI paper's settings (formation prior, score rescaling).
-- Make `scripts/01_features.sh` run end to end from raw data: add producers for the raw lineup table, the player-ID bridge seeds, the merged goalkeeper features and the pre-match VAEP source table; fix the step order; freeze the scraped roster cache.
-
-## Citation
-
-SSAC 2027 Research Paper Competition, abstract under review. Citation details will be
-added after review.
-
-## License
-
-Code: MIT, as for EventXI. The data are not covered.
+- The original DEFCON implementation that `pipe/defcon/` calls (its package `datatools`, `models`, `dataset.py`,
+  `inference.py`): it carries no licence; obtain it from its authors and put it in `pipe/defcon/defcon_src/`.
+  It additionally needs `shapely`, `rdp` and `statsmodels`. For the same reason two scripts of this step are not included,
+  because they are modified copies of that code: `pipe/defcon/ssac_train.py` (called by `train_components.sh`) is the
+  original `train.py` with four changes: a `--feat_root` option for the feature folder, a `--split_file` option with the
+  train and validation match lists, a `--num_workers` option for the DataLoader, and the split's match list saved as a
+  manifest in the trial folder; training, loss and model are unchanged. `pipe/defcon/fast_epoch.py` (used with
+  `--fast_loss`) computes the same loss as the original `run_epoch` with vectorized operations instead of a loop over graphs.
+- The provider's raw-data loader (`datatools.loaders.bepro`), which belongs to the licensed data delivery, and the script that
+  downloaded the 2026 delivery.
+- The player nationality table and the player display-name cache used by the figures (both data).
+- All data, intermediate tables, trained weights and outputs.

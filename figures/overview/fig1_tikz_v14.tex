@@ -1,0 +1,283 @@
+% ======================================================================
+% Figure 1 -- overview of the SSAC 2027 model.  Three panels at the text width of
+% the SSAC Word template, 6.5 in = 468 bp (coordinates are in bp).
+% Module names, symbols and shapes only; the caption explains.
+% Colour = phase of play, from ../style.py (full colour = attacking phase,
+% tint = the paired defending phase); everything else is greyscale.  Labels are 9 pt.
+% ======================================================================
+\definecolor{plate}{RGB}{247,248,250}
+\definecolor{pedge}{RGB}{226,229,234}
+\definecolor{ink}{RGB}{31,34,40}
+\definecolor{edge}{RGB}{116,122,132}
+\definecolor{muted}{RGB}{148,154,163}
+\definecolor{pline}{HTML}{A9A9A9}   % style.py PITCH_LINE
+\definecolor{total}{HTML}{4A4A4A}   % style.py TOTAL
+% phases, style.py COLOR and TINT
+\definecolor{phB}{HTML}{1874ED}   % build-up
+\definecolor{phC}{HTML}{2AC3BC}   % create
+\definecolor{phF}{HTML}{BC4C31}   % finish
+\definecolor{phT}{HTML}{65418A}   % transition
+\definecolor{phS}{HTML}{DB9A0D}   % set play
+\definecolor{dfB}{HTML}{74ACF4}   % high block
+\definecolor{dfC}{HTML}{7FDBD7}   % medium block
+\definecolor{dfF}{HTML}{D79483}   % low block
+\definecolor{dfT}{HTML}{A38DB9}   % defending transition
+\definecolor{dfS}{HTML}{E9C26E}   % defending set play
+
+\newcommand{\fT}{\rmfamily\bfseries\fontsize{9}{10}\selectfont}
+\newcommand{\fM}{\rmfamily\bfseries\fontsize{9}{10}\selectfont}
+\newcommand{\fL}{\rmfamily\mdseries\fontsize{9}{10}\selectfont}
+
+% pitch, landscape: #1 x0, #2 y0 (top), #3 length
+\newcommand{\gpitch}[3]{%
+  \pgfmathsetmacro{\ph}{#3/1.5}
+  \begin{scope}[line width=0.5pt,draw=pline]
+    \filldraw[fill=white] (#1,#2) rectangle ({#1+#3},{#2-\ph});
+    \draw ({#1+#3/2},#2) -- ({#1+#3/2},{#2-\ph});
+    \draw ({#1+#3/2},{#2-\ph/2}) circle ({\ph*0.15});
+    \draw (#1,{#2-\ph*0.24}) rectangle ({#1+#3*0.15},{#2-\ph*0.76});
+    \draw ({#1+#3},{#2-\ph*0.24}) rectangle ({#1+#3*0.85},{#2-\ph*0.76});
+  \end{scope}}
+% pitch, portrait (attacking upward): #1 x0, #2 y0 (top), #3 width
+\newcommand{\gpitchV}[3]{%
+  \pgfmathsetmacro{\pl}{#3*1.5}
+  \begin{scope}[line width=0.5pt,draw=pline]
+    \filldraw[fill=white] (#1,#2) rectangle ({#1+#3},{#2-\pl});
+    \draw (#1,{#2-\pl/2}) -- ({#1+#3},{#2-\pl/2});
+    \draw ({#1+#3/2},{#2-\pl/2}) circle ({#3*0.15});
+    \draw ({#1+#3*0.24},#2) rectangle ({#1+#3*0.76},{#2-\pl*0.15});
+    \draw ({#1+#3*0.24},{#2-\pl}) rectangle ({#1+#3*0.76},{#2-\pl*0.85});
+  \end{scope}}
+% players: filled (team A) and open (team B)
+\newcommand{\person}[3]{%
+  \begin{scope}[shift={(#1,#2)}]
+    \fill[#3] (0,0) circle (1.25);
+    \fill[#3,rounded corners=0.8pt] (-1.7,-2) rectangle (1.7,-5.2);
+  \end{scope}}
+\newcommand{\personO}[2]{%
+  \begin{scope}[shift={(#1,#2)},fill=white,draw=ink!80,line width=0.4pt]
+    \filldraw (0,0) circle (1.1);
+    \filldraw[rounded corners=0.7pt] (-1.55,-2.05) rectangle (1.55,-5.05);
+  \end{scope}}
+% a dot on a portrait pitch: #1 x0, #2 y0 (top), #3 width, #4 fx (across), #5 fy (down), #6 colour, #7 radius
+\newcommand{\vdot}[7]{\fill[#6] ({#1+#4*#3},{#2-#5*#3*1.5}) circle (#7);}
+% phase card, a miniature of Figure 4: #1 x0, #2 y0 (top); #3 five attacking rows, #4 five defending rows,
+% #5 total.  Defending rows carry minus the change in the opponent's paired points, so all ten add to the total.
+% Card 76.5 x 43.5 bp; horizontal bars from a zero line 12 bp from the left edge, 12.0 bp per point (both cards;
+% v7 was 7.6; v9 12.0, both cards: card 2's total of +5.03 stays inside the card).
+\newcommand{\phasecard}[5]{%
+  \begin{scope}[shift={(#1,#2)}]
+    \fill[white,draw=edge,line width=0.5pt,rounded corners=2.5pt] (0,0) rectangle (76.5,-43.5);
+    \foreach \v [count=\r from 0] in {#3}{\fill[\ifcase\r phB\or phC\or phF\or phT\or phS\fi]
+      (12,{-3-\r*3.15}) rectangle ({12+\v*12.0},{-5.3-\r*3.15});}
+    \foreach \v [count=\r from 0] in {#4}{\fill[\ifcase\r dfB\or dfC\or dfF\or dfT\or dfS\fi]
+      (12,{-20.75-\r*3.15}) rectangle ({12+\v*12.0},{-23.05-\r*3.15});}
+    \fill[total] (12,-38.5) rectangle ({12+#5*12.0},-40.8);
+    \draw[line width=0.4pt,draw=ink!55] (12,-1.8) -- (12,-41.8);
+  \end{scope}}
+
+\begin{tikzpicture}[x=1bp,y=1bp,
+  every node/.style={inner sep=0pt,outer sep=0pt,text=ink,font=\fL},
+  mod/.style={rounded corners=3pt,line width=0.7pt,fill=white,draw=edge,
+              align=center,inner xsep=6pt,inner ysep=3.5pt,font=\fM},
+  box/.style={rounded corners=3pt,line width=0.7pt,fill=white,draw=edge},
+  tok/.style={rounded corners=1.5pt,line width=0.45pt,draw=edge!80,fill=ink!8},
+  ar/.style={-{Stealth[length=4.4pt,width=3.4pt]},line width=0.65pt,draw=ink!75},
+  arS/.style={-{Stealth[length=3.4pt,width=2.7pt]},line width=0.6pt},
+  hair/.style={line width=0.65pt,draw=ink!75}]
+\useasboundingbox (0,0) rectangle (468,-230);
+
+% ---------- plates and headers ------------------------------------------
+\foreach \a/\b in {0/126, 133/310, 317/468}{%
+  \fill[plate,rounded corners=4pt,draw=pedge,line width=0.5pt] ({\a+0.25},-0.25) rectangle ({\b-0.25},-229.75);}
+\foreach \a/\n/\ttl in {0/1/{PLAYER HISTORY}, 133/2/{PHASE FORECAST}, 317/3/{RECOMMENDATION}}{%
+  \fill[ink,rounded corners=1.8pt] ({\a+3.5},-4) rectangle ({\a+13.5},-14);
+  \node[text=white,font=\fT] at ({\a+8.5},-9.2) {\n};
+  \node[anchor=west,font=\fT] at ({\a+17},-9.2) {\ttl};}
+
+% =========================== 1 ==========================================
+\node[anchor=base,text=edge] at (63,-23.4) {past match $k$ of player $p$};
+% ---- events: on-ball actions as a pass chain and a shot ----
+\gpitch{13}{-26.5}{40}
+\begin{scope}[line width=0.55pt,draw=ink!85]
+  \draw[arS] (19.15,-45.73) -- (26.08,-38.04);
+  \draw[arS] (26.08,-38.04) -- (36.08,-40.35);
+  \draw[arS] (36.08,-40.35) -- (46.08,-34.19);
+  \draw[arS,dash pattern=on 1pt off 0.8pt] (46.08,-34.19) -- (51.85,-38.81);
+\end{scope}
+\foreach \x/\y in {19.15/-45.73, 26.08/-38.04, 36.08/-40.35, 46.08/-34.19}{\fill[ink!85] (\x,\y) circle (0.9);}
+% ---- tracking: one frame, 22 players and the ball ----
+\gpitch{73}{-26.5}{40}
+\foreach \x/\y in {76.08/-39.58, 80.69/-32.65, 80.69/-39.58, 80.69/-46.5, 86.85/-35.73, 86.85/-43.42, 91.46/-30.35, 91.46/-39.58, 91.46/-48.81, 99.15/-34.19, 99.15/-44.96}{\fill[ink!85] (\x,\y) circle (0.75);}
+\foreach \x/\y in {109.15/-39.58, 104.54/-32.65, 104.54/-46.5, 98.38/-39.58, 96.08/-31.88, 96.08/-47.27, 93/-35.73, 93/-43.42, 88.38/-39.58, 85.31/-29.58, 85.31/-49.58}{\fill[white,draw=ink!70,line width=0.3pt] (\x,\y) circle (0.75);}
+\fill[edge] (89.92,-40.35) circle (0.55);
+\node[anchor=base,text=muted] at (33,-61) {events};
+\node[anchor=base,text=muted] at (93,-61) {tracking};
+% ---- phase ribbon along the match: attacking phases in colour, defending phases in tint ----
+\foreach \x in {4,10,...,122}{\draw[line width=0.3pt,draw=muted] (\x,-64.3) -- (\x,-66);}
+\foreach \a/\b/\c in {4/17/phB, 17/30/phC, 30/36/phF, 36/43/dfT, 43/53/dfB, 53/64/dfC, 64/72/phT,
+                      72/80/phC, 80/85/phF, 85/92/dfS, 92/102/dfC, 102/108/dfF, 108/115/phS, 115/122/phB}{%
+  \fill[\c] (\a,-66) rectangle (\b,-71);}
+% ---- phase key: each swatch pairs an attacking phase (full) with its defending phase (tint) ----
+\foreach \c/\d/\t/\x/\y in {phB/dfB/build-up/3.6/-80, phC/dfC/create/54.5/-80, phF/dfF/finish/92/-80,
+                            phT/dfT/transition/3.6/-90, phS/dfS/set play/54.5/-90}{%
+  \fill[\c] (\x,{\y-0.6}) rectangle ({\x+3.6},{\y+5});
+  \fill[\d] ({\x+3.6},{\y-0.6}) rectangle ({\x+7.2},{\y+5});
+  \node[anchor=base west,text=edge] at ({\x+9.6},\y) {\t};}
+\draw[ar] (63,-93) -- (63,-98.5);
+% ---- match tensor: 10 phase planes; front plane = rows x (12 zones, two faces) ----
+\foreach \k/\c in {9/dfS, 8/dfT, 7/dfF, 6/dfC, 5/dfB, 4/phS, 3/phT, 2/phF, 1/phC}{%
+  \pgfmathsetmacro{\o}{\k*0.9}
+  \fill[\c,draw=white,line width=0.3pt] ({32+\o},{-98.5-\o}) rectangle ({82+\o},{-122.5-\o});}
+\fill[white,draw=phB,line width=0.5pt] (32,-98.5) rectangle (82,-122.5);
+\foreach \f in {0,1}{\foreach \i in {0,...,11}{\foreach \j in {0,...,7}{%
+  \pgfmathsetmacro{\v}{mod(\i*7+\j*5+\i*\j*3+\f*4,11)*7+6}
+  \fill[phB!\v!white] ({33.65+\f*24.4+\i*1.9},{-99.7-\j*2.8}) rectangle ({35.3+\f*24.4+\i*1.9},{-102.15-\j*2.8});}}}
+\node[anchor=east,align=right,text=edge] at (28.5,-114.5) {match\\tensor};
+\node[anchor=west,align=left,text=edge] at (94,-110.5) {$72{\times}12$\\${\times}10{\times}2$};
+\node[anchor=west,text=edge] at (94,-125.5) {$+$};
+\foreach \i in {0,1,2}{\fill[ink!22,draw=edge,line width=0.3pt,rounded corners=0.5pt] ({102+\i*4},-123.9) rectangle ({105.2+\i*4},-127.1);}
+\draw[ar] (63,-131.5) -- (63,-137);
+% ---- encoder, tokens, history ----
+\fill[white,draw=edge,line width=0.7pt,rounded corners=2.5pt]
+  (13,-137) -- (113,-137) -- (101,-154) -- (25,-154) -- cycle;
+\node[font=\fM] at (63,-145.4) {Match encoder};
+\draw[ar] (63,-154) -- (63,-159.5);
+\foreach \c in {31,47,63,79}{\fill[tok] ({\c-6.5},-159.5) rectangle ({\c+6.5},-171);}
+\node[anchor=west] at (89.5,-165.25) {$e_k\in\mathbb{R}^{16}$};
+\draw[ar] (63,-172.5) -- (63,-178);
+\node[mod,anchor=north] (hist) at (63,-178)
+  {{\fM History pooling}\\{\fL\color{edge}calendar decay + attention}};
+\draw[ar] (hist.south) -- (63,-209);
+\fill[ink!70,draw=ink!85,line width=0.5pt,rounded corners=6.5pt] (43,-209) rectangle (83,-222);
+\node[font=\fM,text=white] at (63,-215.5) {$v_p$};
+
+% =========================== 2 ==========================================
+% ---- the two elevens ----
+\draw[box] (150,-18.5) rectangle (296,-41.5);
+\foreach \i in {0,...,10}{\person{{158+\i*11.3}}{-23}{ink}}
+\foreach \i in {0,...,10}{\personO{{158+\i*11.3}}{-33}}
+\node[anchor=west] at (278,-25.4) {$\mathcal{X}_A$};
+\node[anchor=west] at (278,-35.4) {$\mathcal{X}_B$};
+\draw[hair] (223,-41.5) -- (223,-50.5);
+\node[anchor=west] at (226,-46) {$v_p$};
+\draw[hair] (179.5,-50.5) -- (266,-50.5);
+\draw[ar] (179.5,-50.5) -- (179.5,-56);
+\draw[ar] (266,-50.5) -- (266,-56);
+% ---- score head: ten phase scores per player ----
+\draw[box] (137,-56) rectangle (222,-99);
+\node[font=\fM] at (179.5,-63.5) {Score head};
+\node[text=muted] at (179.5,-72.5) {linear};
+\person{148}{-82.6}{ink}
+\draw[arS,draw=ink!75] (152.3,-85.3) -- (157.6,-85.3);
+\foreach \c [count=\g from 0] in {phB,phC,phF,phT,phS}{\fill[\c] ({160+\g*7.8},-78.6) rectangle ({166.6+\g*7.8},-84.2);}
+\foreach \c [count=\g from 0] in {dfB,dfC,dfF,dfT,dfS}{\fill[\c] ({160+\g*7.8},-86.4) rectangle ({166.6+\g*7.8},-92);}
+\node[anchor=west] at (201,-81.4) {$a_{p,\varphi}$};
+\node[anchor=west] at (201,-89.2) {$d_{p,\tilde\varphi}$};
+% ---- set block: both elevens attend to each other, pooled to one value per phase ----
+\draw[box] (226,-56) rectangle (306,-99);
+\node[font=\fM] at (266,-63.5) {Set block};
+\node[text=muted] at (266,-72.5) {Set Transformer};
+\begin{scope}[line width=0.4pt,draw=muted]
+  \foreach \a/\b/\c/\d in {236/-82.4/249/-82.4, 236/-92.4/249/-92.4, 236/-82.4/236/-92.4, 249/-82.4/249/-92.4, 236/-82.4/249/-92.4, 249/-82.4/236/-92.4}{\draw (\a,\b) -- (\c,\d);}
+  \foreach \a/\b in {236/-82.4, 249/-82.4, 236/-92.4, 249/-92.4}{\draw (\a,\b) -- (265,-87.4);}
+\end{scope}
+\person{236}{-78.8}{ink}  \person{236}{-88.8}{ink}
+\personO{249}{-78.8}      \personO{249}{-88.8}
+\fill[ink!65] (265,-87.4) circle (2.6);
+\draw[arS,draw=ink!75] (268.2,-87.4) -- (272.8,-87.4);
+\foreach \c [count=\g from 0] in {phB,phC,phF,phT,phS}{\fill[\c] ({274+\g*5.5},-84.6) rectangle ({278.6+\g*5.5},-90.2);}
+\draw[ar] (179.5,-99) -- (179.5,-111);
+\draw[ar] (266,-99) -- (266,-111);
+\node[anchor=west] at (269,-105) {$g_\varphi$};
+% ---- expected phase points: four parts on the log scale ----
+\draw[box] (137,-111) rectangle (306,-189);
+\node[font=\fM] at (221.5,-118.6) {Expected phase points};
+\node[anchor=base west] at (143,-133.5) {$\log\mu_{A,\varphi}=\beta_\varphi$};
+\node[anchor=base west] at (151,-145.5) {$+\;c_{AB,\varphi}$};
+\node[anchor=base west] at (151,-157.5) {$+\;\tau_{AB,\varphi}$};
+\node[anchor=base west] at (151,-169.5) {$+\sum_{\mathcal{X}_A}\!a_{p,\varphi}-\sum_{\mathcal{X}_B}\!d_{q,\tilde\varphi}$};
+\node[anchor=base west] at (151,-181.5) {$+\;g_\varphi(\mathcal{X}_A,\mathcal{X}_B)$};
+\node[anchor=base east,text=edge] at (301,-145.5) {match conditions};
+\node[anchor=base east,text=edge] at (301,-157.5) {team records};
+\node[anchor=base east,text=edge] at (301,-169.5) {players};
+\node[anchor=base east,text=edge] at (301,-181.5) {interaction};
+% ---- output: 5 + 5 expected phase points and their difference ----
+\draw[ar] (221.5,-189) -- (221.5,-196);
+% team means of 2024-25 (Table 1) for A, a weaker side for B; 0.93 bp per point
+\foreach \a/\b/\c in {165/182.58/phB, 182.58/220.62/phC, 220.62/237.27/phF, 237.27/257.17/phT, 257.17/273.91/phS}{\fill[\c] (\a,-196.5) rectangle (\b,-204);}
+\foreach \a/\b/\c in {165/180.44/dfB, 180.44/213.36/dfC, 213.36/226.57/dfF, 226.57/244.98/dfT, 244.98/260.70/dfS}{\fill[\c] (\a,-207) rectangle (\b,-214.5);}
+\foreach \x in {182.58,220.62,237.27,257.17}{\draw[white,line width=0.6pt] (\x,-196) -- (\x,-204.5);}
+\foreach \x in {180.44,213.36,226.57,244.98}{\draw[white,line width=0.6pt] (\x,-206.5) -- (\x,-215);}
+\node[anchor=east] at (161.5,-200.25) {$\mu_{A,\varphi}$};
+\node[anchor=east] at (161.5,-210.75) {$\mu_{B,\varphi}$};
+\draw[line width=0.45pt,draw=muted,dash pattern=on 1pt off 1pt] (273.91,-204) -- (273.91,-215);
+\draw[{Stealth[length=2.6pt,width=2.2pt]}-{Stealth[length=2.6pt,width=2.2pt]},line width=0.55pt,draw=ink] (261.2,-210.75) -- (273.6,-210.75);
+\node[anchor=west] at (276.5,-210.75) {$\hat D_A$};
+
+% ---------- stage-to-stage connectors ------------------------------------
+\draw[line width=1.2pt,draw=ink,rounded corners=4pt,-{Stealth[length=5.7pt,width=4.7pt]}]
+      (83,-215.5) -- (129.5,-215.5) -- (129.5,-31) -- (150,-31);
+\draw[line width=1.2pt,draw=ink,rounded corners=4pt,-{Stealth[length=5.7pt,width=4.7pt]}]
+      (290,-210.75) -- (313.5,-210.75) -- (313.5,-86.5) -- (319.6,-86.5);   % v14: ends on the wider recommender box
+
+% =========================== 3 ==========================================
+% ---- inputs: the match-day squad and the opponent's eleven ----
+\node[anchor=base west,text=edge] at (321,-23.4) {match-day squad};
+\node[anchor=base east,text=edge] at (464.5,-23.4) {opponent $\mathcal{X}_B$};
+\draw[box] (321,-27) rectangle (403.5,-49);
+\foreach \i in {0,...,8}{\person{{327.85+\i*8.6}}{-31.3}{ink}\person{{327.85+\i*8.6}}{-40.8}{ink}}
+\draw[box] (409,-27) rectangle (464.5,-49);
+\foreach \i in {0,...,5}{\personO{{415.25+\i*8.6}}{-31.3}}
+\foreach \i in {0,...,4}{\personO{{419.55+\i*8.6}}{-40.8}}
+\draw[ar] (362.25,-49) -- (362.25,-58);
+\draw[ar] (436.75,-49) -- (436.75,-58);
+% ---- recommender with the four penalties of its objective (Appendix B) ----
+% v14: v13's 2 x 2 rows in a larger box (54 bp tall, 9 bp arrows above and below; 1.75 bp inside the panel plate on
+% both sides); title and subtitle spaced as Score head; icons and text as in v13
+\draw[box] (319.6,-58) rectangle (465.4,-112);
+\node[font=\fM] at (392.5,-65.5) {Recommender};
+\node[text=muted] at (392.5,-74.5) {local search};
+\begin{scope}[shift={(328.5,-87)},scale=0.85]
+  \fill[ink!18,draw=ink!55,line width=0.35pt]
+    (-4.2,2.7) -- (-2,4) -- (-1,2.8) .. controls (0,3.7) .. (1,2.8)
+    -- (2,4) -- (4.2,2.7) -- (2.7,0.8) -- (2.7,-4.2) -- (-2.7,-4.2) -- (-2.7,0.8) -- cycle;
+\end{scope}
+\node[anchor=base west] at (336.3,-90) {positional fit};
+\begin{scope}[shift={(407.9,-86.7)},scale=0.85,line width=0.4pt,draw=ink!60]
+  \draw (0,-4) -- (0,3.3);  \draw (-2.4,-4) -- (2.4,-4);
+  \draw (-4,3.3) -- (4,3.3);  \draw (-4,3.3) -- (-4,2);  \draw (4,3.3) -- (4,2);
+  \filldraw[fill=ink!18,draw=ink!55,line width=0.35pt] (-5.8,2) -- (-2.2,2) -- (-3.1,-0.2) -- (-4.9,-0.2) -- cycle;
+  \filldraw[fill=ink!18,draw=ink!55,line width=0.35pt] (2.2,2) -- (5.8,2) -- (4.9,-0.2) -- (3.1,-0.2) -- cycle;
+\end{scope}
+\node[anchor=base west] at (415.7,-90) {role balance};
+\gpitch{323.5}{-97.87}{10}
+\node[anchor=base west] at (336.3,-104.2) {formation habit};
+% registration card: rounded card, head-and-shoulders on the left, three text lines on the right
+\begin{scope}[shift={(407.9,-101.2)}]
+  \filldraw[fill=ink!18,draw=ink!55,line width=0.35pt,rounded corners=0.9pt] (-4.8,-3.3) rectangle (4.8,3.3);
+  \fill[ink!55] (-2.3,0.85) circle (1.05);
+  \fill[ink!55] (-4.0,-2.5) .. controls (-4.0,-0.35) and (-0.6,-0.35) .. (-0.6,-2.5) -- cycle;
+  \draw[ink!55,line width=0.5pt,line cap=round] (0.6,1.5) -- (3.7,1.5) (0.6,0) -- (3.7,0) (0.6,-1.5) -- (2.6,-1.5);
+\end{scope}
+\node[anchor=base west] at (415.7,-104.2) {registration};
+% ---- output: the recommended eleven in its formation, a phase card for each change ----
+\draw[ar] (351,-112) -- (351,-121);
+\gpitchV{321}{-121}{60}
+\foreach \fx/\fy in {0.5/0.93, 0.14/0.76, 0.38/0.76, 0.86/0.76, 0.25/0.5, 0.5/0.5, 0.75/0.5, 0.2/0.24, 0.8/0.24}{\vdot{321}{-121}{60}{\fx}{\fy}{edge}{1.9}}
+% changed players: a centre-forward (card 1) and a centre-back (card 2)
+\foreach \fx/\fy in {0.5/0.24, 0.62/0.76}{%
+  \vdot{321}{-121}{60}{\fx}{\fy}{ink}{1.9}
+  \draw[line width=0.5pt,draw=ink] ({321+\fx*60},{-121-\fy*90}) circle (3.3);}
+\draw[line width=0.45pt,draw=ink!70] (354.3,-141.5) -- (388,-131);
+\draw[line width=0.45pt,draw=ink!70] (361.37,-190.32) -- (388,-198);
+% v11 values: attack-and-defence player points model (points_v3_auxd) with the league foreign-player rule;
+% card 1 from ../data_auxdfrn/story_v63.json (= Figure 4 v10), card 2 from ../data_auxdfrn/fig1_cards_morning.csv
+% (defending rows = minus the change in the opponent's paired points)
+% card 1 = Figure 4: Gangwon v Jeonbuk 2026-09-09 (219228), CM 187253 -> CF 692380 (a substitution the coach made while 0-1 down; the substitute equalized), total +2.31
+\phasecard{388}{-121}{0.2318,1.4490,0.4898,0.2768,0.7690}{-0.2220,0.1104,-0.3103,0.0122,-0.4943}{2.3125}
+% card 2: Ulsan v Jeju 2025-08-09 (165445), CB 196188 -> CB 354858 (the coach made this change at half-time), total +4.72
+\phasecard{388}{-167.5}{-0.2173,1.8117,0.6578,-0.3460,0.4990}{-0.0663,1.1412,0.6510,-0.2016,0.7902}{4.7198}
+\node[anchor=base west] at (321,-221.5) {recommended XI};
+\node[anchor=base] at (426.25,-221.5) {phase cards};
+\end{tikzpicture}
