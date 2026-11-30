@@ -9,6 +9,8 @@ model that forecasts the phase points of both teams from the two elevens and the
 formation with the highest predicted points difference under penalties for positional fit, role balance, formation habit and the
 league's foreign-player rule. The recommendations are then evaluated against what the coaches fielded.
 
+The paper's results in one place: `notebooks/paper_results.ipynb`, saved with its outputs (the check of every number, Tables 1-4, D1 and E1, Figures 1-9 and the numbers of Sections 4-6), so it can be read without the data.
+
 ## Data
 
 The event and tracking data of K League 1 and K League 2 (2024-2026) are licensed from the league's data provider and are
