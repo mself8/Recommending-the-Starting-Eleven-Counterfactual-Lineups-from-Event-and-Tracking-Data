@@ -5,11 +5,11 @@ Code for the paper. This repository is anonymized for double-blind review.
 The pipeline labels the phases of play in every tracked match, counts each team's **phase points** (how far it gets through
 build-up, create and finish to a shot, per attacking phase, and what it concedes in the paired defending phases), turns every
 player's past matches into a 72-row input tensor (events, goalkeeping and tracking rows over 12 zones and 10 phases), trains a
-model that forecasts the phase points of both teams from the two elevens and the teams' records, and recommends the eleven and
+model that predicts the phase points of both teams from the two elevens and the teams' records, and recommends the eleven and
 formation with the highest predicted points difference under penalties for positional fit, role balance, formation habit and the
 league's foreign-player rule. The recommendations are then evaluated against what the coaches fielded.
 
-The paper's results in one place: `notebooks/paper_results.ipynb`, saved with its outputs (the check of every number, Tables 1-4, D1 and E1, Figures 1-9 and the numbers of Sections 4-6), so it can be read without the data.
+The paper's results in one place: `notebooks/paper_results.ipynb`, saved with its outputs (the check of every number, Tables 1-5, A1 and E1, Figures 1-9 and B1 and the numbers of Sections 4-6), so it can be read without the data.
 
 ## Data
 
@@ -94,7 +94,16 @@ difference, home), run by the drivers of step 3.
   by `pipe/model/def_targets.py`.
 - Training of the final model (two seasons, five seeds): `pipe/model/train_points_def.py` via `auxd_run.sh` (leakage check
   `leak_check_def.py`; `capped.py` / `py_capped.sh` cap the GPU memory); results `auxd_report.py`.
-- Ablations of Table D1: `train_points_def_abl.py` via `auxd_abl.sh` and `auxd_abl2.sh`; results `auxd_abl_report.py`.
+- Table 4 (R² of D of our model and four versions, each retrained): w/o match conditions and w/o team records
+  `train_points_def_abl.py` via `auxd_abl.sh` and `auxd_abl2.sh`; w/o tracking data, the model without tracking data (no
+  tracking rows, no phase split of the 51 event and goalkeeper rows, which comes from the tracking-based phase labels, and no
+  team records, which are counted by phase) `train_points_def_notrkall.py` via `auxd_abl3.sh`; w/o event data (the 51 event
+  and goalkeeper rows left empty) `train_points_def_abl5.py --abl5 events` via `auxd_abl5d.sh`. R² of D of all five:
+  `abl5_report.py`. Table E1 (our model by phase, per team-match and per team-season, attacking and defending side):
+  `notrkall_report.py`, which also gives the three earlier versions by phase (per team-match only: `auxd_abl_report.py`).
+- Optional ablations of the inputs, not in the paper's tables (recency weights, zones, phase split, value face):
+  `train_points_def_abl5.py --abl5 decay | zones | phases | values` via `auxd_abl5.sh` and `auxd_abl5c.sh` (`auxd_abl5b.sh`
+  starts the first three one per GPU when several do not fit on one card); results also in `abl5_report.py`.
 
 **7. Recommender** (`pipe/recommend/`, `pipe/recommend_auxv/`)
 - Cases (squad, opponent eleven, positions, habits): `pipe/recommend/context.py`. Constants: `orig_gain.py` (the scale of the
@@ -110,14 +119,17 @@ models; default `--hist morning`, the fit behind Table 3, which also writes the 
 `pipe/recommend/baselines/bscore.py`). `pipe/model/table2_points.py` is a later version of the same fit whose VAEP-sum and minutes
 histories count only matches with on-ball actions; it does not give the numbers of Table 3. HIGFormer: `pipe/model/higformer_points.py`
 (settings chosen by its validation grid, `hig_morning.sh`) and the final HIGFormer models `pipe/recommend/higformer/higformer_points.py`
-(`run_train.sh`), its recommendations for Table 4 `t2_swap.py` (`run_t2.sh`); TeamBuilder for Table 4: `pipe/recommend/rec_run.py
---families teambuilder --part test --const conv`. Team-season columns: `pipe/model/table3_teamseason.py` (Table 3) and
-`pipe/model/tableD1_teamseason.py` (Table D1).
+(`run_train.sh`), its recommendations for Table 5 `t2_swap.py` (`run_t2.sh`); Team-Builder for Table 5: `pipe/recommend/rec_run.py
+--families teambuilder --part test --const conv`. Team-season column of Table 3: `pipe/model/table3_teamseason.py`; Table E1
+(both units): `pipe/model/notrkall_report.py` (`tableD1_teamseason.py` gives its per-team-season attacking side alone).
 
-**9. Evaluation (Table 4, absent starters)**: `pipe/recommend/evalc/evalc.py` via `pipe/recommend_auxv/run_eval.sh` and
-`frn/post_frn.sh` writes the table values (`table3_<tag>.{csv,json}` and bootstrap intervals); replacing an absent starter
-(Figure 6): `run_absence.py`, `absence_summary_aux.py` with `pipe/recommend/figcand/absence_recent.py`. Run times:
-`pipe/model/runtime_final.py` (training, forecast and recommendation) and `runtime_absence.py` (ranking replacements).
+**9. Evaluation (Table 5, absent starters)**: `pipe/recommend/evalc/evalc.py` via `pipe/recommend_auxv/run_eval.sh` and
+`frn/post_frn.sh` writes the table values (`table3_<tag>.{csv,json}` and bootstrap intervals); its column `ppo` is points
+per overlapping starter with team-season fixed effects, and the first column of Table 5 (without them, Section 4.2) is
+`pipe/recommend/evalc/ppo_nofe.py` (`ppo_nofe.json`, same dumps and bootstrap); replacing an absent starter
+(Figure 6): `run_absence.py`, `absence_summary_aux.py` with `pipe/recommend/figcand/absence_recent.py`. Run times (not
+printed in the paper): `pipe/model/runtime_final.py` (training, prediction and recommendation) and `runtime_absence.py`
+(ranking replacements).
 The follow-up scripts only set these values next to earlier versions: `post_eval.py` compares them with an earlier draft
 of the paper's tables (read from `paper/build_draft_v4_19.py`, not included) and with earlier evaluation runs;
 `frn/rerun_frn_report.py` (before and after the foreign-player rule) and `rerun_auxd_report.py` (model with VAEP targets
@@ -128,21 +140,24 @@ write comparison notes under `plan/`.
 
 | Figure | Script | Data written by |
 |---|---|---|
-| 1 | `overview/build_v14.sh` (TikZ) | - |
+| 1 | `overview/build_v19.sh` (TikZ) | - |
 | 2 | `fig2.py` | `pipe/labels/fig2_possessions.py --pick 165428:4640:195,165320:2354:292,165350:316:218` |
-| 3 | `fig3a_v13.py` | `pipe/recommend_auxv/fig_data_aux.py`; numbers of Section 5.1 `story_fig3.py`, `story_fig3_decomp.py` |
-| 4 | `fig4_ulsan_v5.py` | `pipe/recommend_auxv/frn/opp_examples_triple_detail.py 2025:2354:165326:165386:206638` (search: `opp_examples_triple.py`, `opp_examples_ulsan_third.py`) |
-| 5 | `fig4_v10.py` | `story_v63.py` |
-| 6 | `fig5_v10.py` | `run_absence.py`, `absence_summary_aux.py`, `fig5_data_aux.py` |
-| 7 | `fig6_v13.py` | `pipe/player_points/pred_auxd/make_pred.py` -> `pipe/player_points/final_count.py` -> `AUXTAG=auxd pipe/recommend_auxv/fig6_data_tag.py` |
-| 8 | `fig7_v11.py` | `fig_data_aux.py`; numbers of Section 5.5 `story_anyang35.py` |
-| 9 | `fig8_v13.py` | `story_fig8.py` |
+| 3 | `fig3a_v20.py` | `pipe/recommend_auxv/fig_data_aux.py`; numbers of Section 5.1 `story_fig3.py` |
+| 4 | `fig4_ulsan_v11.py` | `pipe/recommend_auxv/frn/opp_examples_triple_detail.py 2025:2354:165326:165386:206638` (search: `opp_examples_triple.py`, `opp_examples_ulsan_third.py`) |
+| 5 | `fig4_v13.py` | `story_v63.py`; it also reads the 2026 line-ups (step 3), the test cases (step 7) and the provider's formation file of the match |
+| 6 | `fig5_v13.py` | `run_absence.py`, `absence_summary_aux.py`, `fig5_data_aux.py` |
+| 7 | `fig7_v12.py` | `fig_data_aux.py`; numbers of Section 5.4 `story_anyang35.py` |
+| 8 | `fig6_v25.py` | `pipe/player_points/pred_auxd/make_pred.py` -> `pipe/player_points/final_count.py` -> `AUXTAG=auxd pipe/recommend_auxv/fig6_data_tag.py` |
+| 9 | `fig8_v18.py` | `story_fig8.py` |
+| B1 | `figE1_zones_v2.py` | - |
+
+Figures 3-6, 8 and 9 also draw player photos or club emblems, which are not included (see "Not included").
 
 The scripts of `pipe/recommend_auxv/` run through `frn/run_story_frn.py`, which puts the foreign-player version of the recommender
-in place (`frn/post_frn.sh` runs them in order); the figure data land in `figures/data_auxdfrn/` (Figure 7: `figures/data_auxd/`).
+in place (`frn/post_frn.sh` runs them in order); the figure data land in `figures/data_auxdfrn/` (Figure 8: `figures/data_auxd/`).
 
-**11. Paper numbers** (`paper/`): `data_numbers.py` (Table E1, Table 1 means and the data counts of Sections 3 and the
-appendices), `fig6_strong_weak_thirds.py` and `fig6_strong_weak_halves.py` (checks of Section 5.4), `numbers_*.py` (the few
+**11. Paper numbers** (`paper/`): `data_numbers.py` (Table A1, Table 1 means and the data counts of Section 3 and the
+appendices, after the matches the model leaves out), `fig6_strong_weak_halves.py` and `fig6_strong_weak_thirds.py` (check of the sentence on strong and weak teams in Section 5.5), `numbers_*.py` (the few
 text numbers no other script prints), `numbers.csv` (every number of the paper with the step, output file and key that produce
 it) and `check_numbers.py`, which compares them. Report tables and notes are written under `plan/`. See `REPRODUCE.md`.
 
@@ -153,10 +168,11 @@ it) and `check_numbers.py`, which compares them. Report tables and notes are wri
 | Phase labels and phase points, Table 1 (levels and mean points) | steps 2-3 (`points.py`, `points_eval.py`), `paper/data_numbers.py` |
 | Table 2 (the 72 input rows) | step 4 (`pipe/tensor/config.py`, `build_v3.py`) |
 | Table 3 (out-of-sample R² per team-match and over team-season averages) | `auxd_run.sh` (our model), `table2_morning.py`, `higformer_points.py` (baselines), `table3_teamseason.py` |
-| Table 4 (recommendation checks) | steps 7-9 (`rec_run_frn.py`, `t2_swap.py`, `rec_run.py`, `evalc.py`) |
-| Table D1 (forecast accuracy by phase, ablations) | `auxd_abl.sh`, `auxd_abl2.sh`, `auxd_abl_report.py`, `tableD1_teamseason.py` |
-| Table E1 (matches by season) | `paper/data_numbers.py` on the tables of steps 1 and 3 |
-| Figures 1-9 | step 10 |
+| Table 4 (R² of D without one part) | `auxd_run.sh`, `auxd_abl.sh`, `auxd_abl2.sh`, `auxd_abl3.sh`, `auxd_abl5d.sh`, `abl5_report.py` |
+| Table 5 (recommendation checks) | steps 7-9 (`rec_run_frn.py`, `t2_swap.py`, `rec_run.py`, `evalc.py`, `ppo_nofe.py`) |
+| Table A1 (matches by season) | `paper/data_numbers.py` on the tables of steps 1 and 3 |
+| Table E1 (prediction accuracy of our model by phase and side) | `auxd_run.sh`, `notrkall_report.py` |
+| Figures 1-9 and B1 | step 10 |
 | Every other number | `paper/numbers.csv`, `REPRODUCE.md` |
 
 ## Not included
@@ -172,4 +188,6 @@ it) and `check_numbers.py`, which compares them. Report tables and notes are wri
 - The provider's raw-data loader (`datatools.loaders.bepro`), which belongs to the licensed data delivery, and the script that
   downloaded the 2026 delivery.
 - The player nationality table and the player display-name cache used by the figures (both data).
+- The player photos and club emblems drawn in Figures 3-6, 8 and 9 (images of the league's web portal): the figure scripts read
+  them from `figures/photos/` and `figures/logos/` and give the address each image was downloaded from.
 - All data, intermediate tables, trained weights and outputs.

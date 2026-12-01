@@ -1,4 +1,4 @@
-"""Table D1, group 'Per team-season': R² of our forecasts after averaging the forecasts and the observed points over each team's
+"""Table E1, column 'Per team-season': R² of our forecasts after averaging the forecasts and the observed points over each team's
 matches in a season, by attacking phase and for the points difference D, mean of the 2025 and 2026 seasons.
 Same method as table3_teamseason.py (team-season means of the test team-matches, R² across the team means, then the mean of the
 two seasons). Input: the saved test predictions of the final model, <DATA_ROOT>/pipe/model/points_v3_auxd/{A,B}_aux/pred_test.parquet

@@ -11,9 +11,11 @@ Conventions of the paper:
   positions    league points, then goals scored, goal difference and wins (K League rules); K League 1 splits into the
                top six and the bottom six after round 33 and the final positions keep the two groups apart.
   scores       the team named first in the sentence comes first.
+  dates        American style: "March 15, 2026", "March 16" without the year, "Mar 2" in Figure 7.
 Inputs: <DATA_ROOT>/pipe/labels26, <DATA_ROOT>/pipe/ingest26/a26_merged/ssac27_xg/shot_xg.parquet,
 <DATA_ROOT>/pipe/recommend/cases/cases_A.pkl, <DATA_ROOT>/pipe/model/points_v3_auxd/{A,B}_aux/splits.json,
 <REPO_ROOT>/figures/data_auxdfrn/*, <REPO_ROOT>/figures/data_auxd/fig6_players_all.csv,
+<DATA_ROOT>/pipe/player_phase_points/final (player-match minutes of the Figure 8 panel), <DATA_ROOT>/pipe/tensor_v3_prov1119 (event counts),
 <DATA_ROOT>/pipe/recommend_auxdfrn/opp_examples/triple_2025_2354_165326_165386_206638.json, <SCRATCH_DIR>/fig3_decomp.csv
 (story_fig3_decomp.py) and, if present, <REPO_ROOT>/plan/logs/story_fig4_levels.out (printed by story_fig4_levels.py).
 python paper/numbers_B.py   (output: printed and <REPO_ROOT>/plan/numbers_B.json)"""
@@ -38,8 +40,8 @@ DASH, PRIME = "–", "′"
 
 
 def day(d, year=True, short=False):
-    d = pd.Timestamp(d); s = f"{d.day} {d.strftime('%b' if short else '%B')}"
-    return f"{s} {d.year}" if year else s
+    d = pd.Timestamp(d); s = f"{d.strftime('%b' if short else '%B')} {d.day}"
+    return f"{s}, {d.year}" if year else s
 
 
 def score(m, team):
@@ -131,16 +133,12 @@ def s51():
     out["jeju_2026_matches_before"] = int(len(j)); out["jeju_2026_create_conceded_per_match"] = float(np.mean([o[(m, t)] for m, t in zip(j.match_id, j.opp_id)]))
     # Figure 3 data and the decomposition of Gangwon's create points (log scale)
     F3 = pd.read_csv(FD / "fig3a_v5_mu.csv").set_index("opp_id"); out["n_opponents"] = int(len(F3))
-    out["gangwon_create_conceded_range"] = float(F3.opp_cr.max() - F3.opp_cr.min())
-    out["create_score_001_points"] = {k: 0.01 * float(F3.loc[t, "us_cr"]) for k, t in (("Jeju", JEJU), ("Incheon", INCHEON))}   # first-order effect of +0.01 on the log scale
     pct = {k: 100 * (float(F3.loc[t, "us_cr"]) / float(F3.loc[INCHEON, "us_cr"]) - 1) for k, t in (("Jeju", JEJU), ("Anyang", ANYANG))}
     out["create_more_than_incheon_pct"] = pct; out["create_more_than_incheon_pct_nearest_10"] = {k: int(round(v / 10) * 10) for k, v in pct.items()}
     Dc = pd.read_csv(Path(RP.SCRATCH) / "fig3_decomp.csv"); Dc = Dc[Dc.phase == "cr"].set_index("opp")
     out["opp_create_conceded_record"] = {k: float(np.exp(Dc.loc[k, "raw_conceded"])) for k in ("Jeju", "Anyang", "Incheon")}
-    share = lambda a, b: float((Dc.loc[a, "opp conceded record"] - Dc.loc[b, "opp conceded record"]) / (Dc.loc[a, "logmu"] - Dc.loc[b, "logmu"]))  # noqa: E731
-    out["record_share_of_gap"] = {"Anyang-Incheon": share("Anyang", "Incheon"), "Jeju-Anyang": share("Jeju", "Anyang")}
     # Figure 4 (Ulsan HD FC, three rounds of 2025): dates and the card of the outlined striker = mean of his cards against the
-    # strikers of the other two rounds who were in that round's squad (same rule as figures/fig4_ulsan_v5.py)
+    # strikers of the other two rounds who were in that round's squad (same rule as figures/fig4_ulsan_v11.py)
     T = json.load(open(PIPE / "recommend_auxdfrn" / "opp_examples" / "triple_2025_2354_165326_165386_206638.json", encoding="utf-8"))
     story = {0: ("Lee Hui-gyun", 1), 1: ("Erick Samuel Farias", 8), 2: ("Heo Yool", 2)}          # striker, card row in the text
     out["ulsan_n_rounds"] = len(T["rounds"]); out["ulsan_rounds"] = []
@@ -148,6 +146,7 @@ def s51():
         p = [x for x in rd["per"] if x["name"].split(" (")[0] == story[j][0]][0]
         cards = np.array([q["card"] for q in p["pairs"] if q["in_pools"][j]])
         out["ulsan_rounds"].append(dict(match_id=rd["match_id"], date=day(rd["date"], year=False), date_full=day(rd["date"]), home=bool(rd["home"]),
+                                        venue="home" if rd["home"] else "away",
                                         striker=story[j][0], card_row=float(cards[:, story[j][1]].mean()), card_total=float(cards.sum(1).mean()), n_pairs=int(len(cards))))
     return out
 
@@ -184,6 +183,8 @@ def s53():
     out["absent_in_squad_next_match"] = bool(((L.match_id == nxt) & (L.player_id == 62069)).any())
     out["pick_starts_before"], _ = starts(411440, JEONBUK, 2025, before=nxt)
     out["final_next_match"] = score(nxt, JEONBUK); out["only_goal_penalty"] = bool(goals(nxt).pen.iloc[0] == 1) and len(goals(nxt)) == 1
+    ca = pd.read_csv(FD / "absence_cands_morning.csv"); ca = ca[(ca.match_id == nxt) & (ca.team_id == JEONBUK) & (ca.absent_id == 62069)]
+    out["pick_rank"] = 1 + int((ca.total > 0).sum())                            # the pick scores 0 (the change is measured from it)
     r = results(JEONBUK, 2025); i = r.index[r.match_id == nxt][0]; n = 1
     for x in r.loc[: i - 1].res.tolist()[::-1]:
         if x == "W": break
@@ -193,20 +194,11 @@ def s53():
 
 
 def s54():
-    F = pd.read_csv(f"{RP.REPO}/figures/data_auxd/fig6_players_all.csv").set_index("player_id")
-    R = F[[c for c in F.columns if c.startswith("m_")]].rank(ascending=False, method="min").astype(int)
-    dfn, att = [530218, 250036], [500124, 500549, 77545, 62112]   # Yazan Al-Arab, Kim Young-gwon; Lingard, Anderson Oliveira, Lee Dong-gyeong, Cesinha
-    mx = int(R.loc[dfn, ["m_bu", "m_cr"]].to_numpy().max())
-    return dict(n_players=int(len(F)), defenders_bu_cr_max_rank=mx, defenders_bu_cr_bound=int(math.ceil(mx / 10) * 10),   # the text rounds this bound up to tens
-                defenders_hb_max_rank=int(R.loc[dfn, "m_hb"].max()), attackers_fin_max_rank=int(R.loc[att, "m_fin"].max()), attackers_tr_max_rank=int(R.loc[att, "m_tr"].max()))
-
-
-def s55():
     out = {}
     out["anyang_k2_title_season"] = [s for s in (2024,) if final_position(ANYANG, s, K2) == 1][0]
     out["anyang_k1_2025_final_position"] = final_position(ANYANG, 2025, K1)
     C = pd.read_pickle(PIPE / "recommend" / "cases" / "cases_A.pkl"); C = C[(C.team_id == ANYANG) & (C.split == "test")]
-    back = [int(np.asarray(g)[0].sum()) for g in C.coach_G]; out["anyang_2025_back_four"] = int(sum(b == 4 for b in back)); out["anyang_2025_matches"] = int(len(back))
+    back = [int(np.asarray(g)[0].sum()) for g in C.coach_G]; out["anyang_2025_back_four"] = int(sum(b == 4 for b in back)); out["anyang_2025_matches"] = int(len(back)); out["anyang_2025_season"] = int(GI.loc[int(C.match_id.iloc[0]), "season"])
     SH = pd.read_csv(FD / "fig7_anyang2026_shapes.csv").sort_values("date").reset_index(drop=True)
     out["season"] = int(pd.Timestamp(SH.date.iloc[0]).year); out["n_matches"] = int(len(SH))
     out["coach_first_back"] = int(SH.coach_back.iloc[0]); k = int((SH.coach_back == 4).idxmax())
@@ -218,6 +210,43 @@ def s55():
                         period=f"{day(d.date.iloc[0], False, True)} {DASH} {day(d.date.iloc[-1], False, True)}")
     out["coach_matches_before_back_four"] = k
     return out
+
+
+def s55():
+    """Section 5.5 (player map, Figure 8): ranks of the four players in the text.
+    Phase points: figures/data_auxd/fig6_players_all.csv (per 90, minutes-weighted over 2025-26; rank 1 = highest, ties share the lower rank).
+    Event rates per 90 over the same player-matches: counts of the input tensor, minutes of player_phase_points/final."""
+    F = pd.read_csv(f"{RP.REPO}/figures/data_auxd/fig6_players_all.csv").set_index("player_id")
+    R = F[[c for c in F.columns if c.startswith("m_")]].rank(ascending=False, method="min").astype(int)
+    mf = F.grp == "MF"; RM = F.loc[mf, [c for c in F.columns if c.startswith("m_")]].rank(ascending=False, method="min").astype(int)
+    YAZAN, LINGARD, PARK, SABBAG = 530218, 500124, 145654, 600202
+    mins, cnt = [], []
+    for s in (2025, 2026):
+        q = set(pd.read_csv(PIPE / "player_phase_points" / "final" / f"fig6_players_{s}.csv").player_id)
+        pm = pd.read_parquet(PIPE / "player_phase_points" / "final" / f"{s}.parquet", columns=["match_id", "player_id", "minutes", "match_excluded"])
+        pm = pm[(~pm.match_excluded) & pm.player_id.isin(q)]; mins.append(pm.groupby("player_id").minutes.sum())
+        tv = PIPE / "tensor_v3_prov1119" / str(s); rows = {r["id"]: r["i"] for r in json.load(open(tv / "rows.json", encoding="utf-8"))["rows"]}
+        c = pd.read_parquet(tv / "cells.parquet", columns=["match_id", "player_id", "row", "count"])
+        cnt.append(c.merge(pm[["match_id", "player_id"]], on=["match_id", "player_id"]))
+    M = pd.concat(mins, axis=1).fillna(0.0).sum(axis=1).reindex(F.index); C = pd.concat(cnt, ignore_index=True)
+    assert float((M - F.minutes).abs().max()) < 1e-6                         # same minutes as the map
+    per90 = lambda ids: C[C.row.isin([rows[i] for i in ids])].groupby("player_id")["count"].sum().reindex(F.index).fillna(0.0) / M * 90.0   # noqa: E731
+    shots, tackles = per90(["E28", "E29", "E30"]), per90(["E31"])              # shots (foot, head, direct free kick; penalties are not in the tensor), tackles won
+    return dict(n_players=int(len(F)), n_midfielders=int(mf.sum()),
+                yazan_rank_build_up=int(R.loc[YAZAN, "m_bu"]), yazan_rank_create=int(R.loc[YAZAN, "m_cr"]),
+                lingard_rank_finish_mf=int(RM.loc[LINGARD, "m_fin"]), lingard_shots_per90=float(shots[LINGARD]),
+                lingard_rank_shots_per90_mf=int(shots[mf].rank(ascending=False, method="min")[LINGARD]),
+                park_rank_high_block_mf=int(RM.loc[PARK, "m_hb"]), park_rank_low_block_mf=int(RM.loc[PARK, "m_lb"]),
+                park_tackles_won_per90=float(tackles[PARK]), park_rank_tackles_won_per90=int(tackles.rank(ascending=False, method="min")[PARK]),
+                sabbag_rank_transition=int(R.loc[SABBAG, "m_tr"]), sabbag_rank_finish=int(R.loc[SABBAG, "m_fin"]),
+                **goals_k1_2025(LINGARD, SABBAG))
+
+
+def goals_k1_2025(lingard, sabbag):
+    """League goals of 2025 (K League 1, shot table, penalties included) of the two forwards quoted in Section 5.5."""
+    g = SHOT[SHOT.game_id.isin(G[(G.season == 2025) & (G.league == K1)].match_id) & (SHOT.goal == 1)].groupby("player_id").size()
+    return dict(lingard_goals_k1_2025=int(g.get(lingard, 0)), sabbag_goals_k1_2025=int(g.get(sabbag, 0)),
+                sabbag_rank_goals_k1_2025=int(g.rank(ascending=False, method="min")[sabbag]))
 
 
 def s6():
@@ -255,7 +284,7 @@ def common():
 
 
 def main():
-    out = dict(common=common(), s51=s51(), s52=s52(), s53=s53(), s54=s54(), s55=s55(), s6=s6())
+    out = dict(common=common(), s51=s51(), s52=s52(), s53=s53(), s54=s54(), s55=s55(), s6=s6())   # v6.70 sections: 5.4 changing shape, 5.5 players seen by phase
     print(json.dumps(out, indent=1, ensure_ascii=False))
     d = Path(f"{RP.REPO}/plan"); d.mkdir(parents=True, exist_ok=True); json.dump(out, open(d / "numbers_B.json", "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 

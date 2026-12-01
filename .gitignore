@@ -7,6 +7,10 @@ outputs/
 plan/*
 !plan/.gitkeep
 
+# League portal images (player photos, club emblems) read by the figure scripts
+figures/photos/
+figures/logos/
+
 # Python
 __pycache__/
 *.py[cod]

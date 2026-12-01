@@ -1,14 +1,13 @@
 """Numbers of Section 3 and Appendices A, B and E that no other script writes (rows of paper/numbers.csv, checked by
 paper/check_numbers.py). Each value is computed from the code or the saved outputs that the paper used:
-  kappa        shrinkage of the team records (Appendix A.1): kappa() of the label step that wrote the team records,
-               pipe/ingest26/labels_main/points_eval.py, = 20 / attempts of the phase per team-match in 2024
   splits       fit and validation matches of the final model per test season (result.json of points_v3_auxd)
-  tensor       Table 2 and Section 3.3.1: rows of the input tensor by group, row families, zones, phases, lanes per band
-               (pipe/tensor/config.py and zones.py), and the kinds of action counted in a second row (Appendix E)
+  tensor       Table 2, Section 3.3.1 and Appendix A.1: rows of the input tensor by group, row families, zones, phases, lanes per
+               band (pipe/tensor/config.py and zones.py), and the kinds of action counted in a second row
   model_sizes  widths of the trained final model, read from its saved weights (seed 0; the two test seasons agree)
-  fig2         Figure 2: date and segment points of the possession shown (figures/data/fig2_possessions.csv)
-  seasons      first and last season of the match table; excluded = totals of the matches left out (Appendix E)
-  arithmetic   the worked numbers of Sections 3.3.3 and 3.3.4
+  fig2         Figure 2: date (also as printed, "March 9, 2025") and segment points of the possession shown
+               (figures/data/fig2_possessions.csv)
+  seasons      first and last season of the match table
+  arithmetic   the worked numbers of Section 3.3.4 (a phase score of 0.1 as a percentage change)
 python paper/numbers_C.py   (output: printed and <REPO_ROOT>/plan/numbers_C.json)"""
 import json
 import math
@@ -22,17 +21,10 @@ import torch
 
 import repo_paths as RP
 
-PIPE = Path(f"{RP.DATA}/pipe"); LAB = PIPE / "labels26"; RUN = PIPE / "model" / "points_v3_auxd"; ROOT = PIPE / "model" / "points_v3" / "root"
+PIPE = Path(f"{RP.DATA}/pipe"); LAB = PIPE / "labels26"; RUN = PIPE / "model" / "points_v3_auxd"
 GROUPS = [("passes", "E01", "E12"), ("crosses_restarts", "E13", "E22"), ("receptions_carries_takeons_badtouches", "E23", "E27"),
           ("shots", "E28", "E30"), ("defensive_actions", "E31", "E46"), ("goalkeeper", "G01", "G05"), ("runs", "T01", "T08"),
           ("passing_options", "T09", "T10"), ("pressing", "T11", "T19"), ("offball_defending", "T20", "T21")]
-
-
-def kappa():
-    sys.path.insert(0, os.path.join(RP.REPO, "pipe", "ingest26", "labels_main"))
-    import points_eval                                                           # noqa: E402  the copy that wrote labels26/team_terms_points_clear
-    k, n = points_eval.kappa()
-    return dict(kappa=k, attempts_per_team_match_2024=n)
 
 
 def splits():
@@ -54,7 +46,9 @@ def tensor():
     L, W = 105.0, 68.0; y = np.linspace(0.01, W - 0.01, 4001)
     lanes = [len(np.unique(zones.zone12(np.full_like(y, (q + 0.5) * L / 4), y))) for q in range(4)]
     twice = int(CFG.RECOVERY_WITH_ACTION == "count") + 2 * int(CFG.DUEL_BLOCK_WITH_ACTION == "count")   # recoveries; duels and blocks
-    return dict(rows=len(ids), groups=groups, families=len(fams), family_letters=fams, zones=int(CFG.NZ), phases=len(CFG.PHASES),
+    by_family = {f: sum(i[0] == f for i in ids) for f in fams}                      # E event, G goalkeeper, T tracking rows
+    return dict(rows=len(ids), groups=groups, families=len(fams), family_letters=fams, rows_by_family=by_family,
+                event_and_goalkeeper_rows=by_family["E"] + by_family["G"], zones=int(CFG.NZ), phases=len(CFG.PHASES),
                 bands=len(lanes), lanes_by_band=lanes, kinds_counted_twice=twice)
 
 
@@ -83,23 +77,21 @@ def model_sizes():
 def fig2():
     D = pd.read_csv(Path(f"{RP.REPO}/figures/data/fig2_possessions.csv")); d = D[D.possession == 2]
     seg = d.groupby("segment").segment_pts.agg(["min", "max"]); assert (seg["min"] == seg["max"]).all()
-    return dict(match_id=int(d.match_id.iloc[0]), date=str(d.date.iloc[0]), segment_points=[int(v) for v in seg["min"]])
+    t = pd.Timestamp(str(d.date.iloc[0]))
+    return dict(match_id=int(d.match_id.iloc[0]), date=str(d.date.iloc[0]), date_us=f"{t:%B} {t.day}, {t.year}", segment_points=[int(v) for v in seg["min"]])
 
 
 def data_counts():
-    G = pd.read_parquet(LAB / "games.parquet", columns=["match_id", "season"]); P = pd.read_parquet(LAB / "points_clear.parquet", columns=["match_id"])
-    E = pd.read_csv(LAB / "exclude_lineup.csv"); X = pd.read_csv(ROOT / "exclude_v3.csv"); tracked = set(P.match_id)
-    tr = [m for m in X.match_id if m not in set(E.match_id) and m in tracked]          # as in paper/data_numbers.py
-    return dict(seasons=dict(first=int(G.season.min()), last=int(G.season.max())), excluded=dict(lineup_total=int(len(E)), tracking_total=int(len(tr))))
+    G = pd.read_parquet(LAB / "games.parquet", columns=["match_id", "season"])
+    return dict(seasons=dict(first=int(G.season.min()), last=int(G.season.max())))
 
 
 def arithmetic():
-    return dict(recency_six_weeks_vs_last_week=2 ** (-(42 - 7) / 45), exp_0_1=math.exp(0.1), attack_score_0_1_gain=math.exp(0.1) - 1,
-                defence_score_0_1_cut=1 - math.exp(-0.1))
+    return dict(attack_score_0_1_gain=math.exp(0.1) - 1, defence_score_0_1_cut=1 - math.exp(-0.1))
 
 
 def main():
-    out = dict(**kappa(), splits=splits(), tensor=tensor(), model_sizes=model_sizes(), fig2=fig2(), **data_counts(), arithmetic=arithmetic())
+    out = dict(splits=splits(), tensor=tensor(), model_sizes=model_sizes(), fig2=fig2(), **data_counts(), arithmetic=arithmetic())
     print(json.dumps(out, indent=1))
     d = Path(f"{RP.REPO}/plan"); d.mkdir(parents=True, exist_ok=True); json.dump(out, open(d / "numbers_C.json", "w"), indent=1)
 

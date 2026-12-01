@@ -1,3 +1,6 @@
+% Figure 1 v19: v18 with the "match tensor" label to the right of the tensor.
+% v18: v17 with the first panel titled PLAYER REPRESENTATION and the three panel titles at 8.3 pt.
+% v17: v16 without the tensor-shape label and the three scalar boxes of the left panel.
 % ======================================================================
 % Figure 1 -- overview of the SSAC 2027 model.  Three panels at the text width of
 % the SSAC Word template, 6.5 in = 468 bp (coordinates are in bp).
@@ -24,7 +27,7 @@
 \definecolor{dfT}{HTML}{A38DB9}   % defending transition
 \definecolor{dfS}{HTML}{E9C26E}   % defending set play
 
-\newcommand{\fT}{\rmfamily\bfseries\fontsize{9}{10}\selectfont}
+\newcommand{\fT}{\rmfamily\bfseries\fontsize{8.3}{9.3}\selectfont}   % 8.3 pt so that PLAYER REPRESENTATION fits its panel (all three titles)
 \newcommand{\fM}{\rmfamily\bfseries\fontsize{9}{10}\selectfont}
 \newcommand{\fL}{\rmfamily\mdseries\fontsize{9}{10}\selectfont}
 
@@ -90,7 +93,7 @@
 % ---------- plates and headers ------------------------------------------
 \foreach \a/\b in {0/126, 133/310, 317/468}{%
   \fill[plate,rounded corners=4pt,draw=pedge,line width=0.5pt] ({\a+0.25},-0.25) rectangle ({\b-0.25},-229.75);}
-\foreach \a/\n/\ttl in {0/1/{PLAYER HISTORY}, 133/2/{PHASE FORECAST}, 317/3/{RECOMMENDATION}}{%
+\foreach \a/\n/\ttl in {0/1/{PLAYER REPRESENTATION}, 133/2/{PHASE PREDICTION}, 317/3/{RECOMMENDATION}}{%
   \fill[ink,rounded corners=1.8pt] ({\a+3.5},-4) rectangle ({\a+13.5},-14);
   \node[text=white,font=\fT] at ({\a+8.5},-9.2) {\n};
   \node[anchor=west,font=\fT] at ({\a+17},-9.2) {\ttl};}
@@ -133,10 +136,7 @@
 \foreach \f in {0,1}{\foreach \i in {0,...,11}{\foreach \j in {0,...,7}{%
   \pgfmathsetmacro{\v}{mod(\i*7+\j*5+\i*\j*3+\f*4,11)*7+6}
   \fill[phB!\v!white] ({33.65+\f*24.4+\i*1.9},{-99.7-\j*2.8}) rectangle ({35.3+\f*24.4+\i*1.9},{-102.15-\j*2.8});}}}
-\node[anchor=east,align=right,text=edge] at (28.5,-114.5) {match\\tensor};
-\node[anchor=west,align=left,text=edge] at (94,-110.5) {$72{\times}12$\\${\times}10{\times}2$};
-\node[anchor=west,text=edge] at (94,-125.5) {$+$};
-\foreach \i in {0,1,2}{\fill[ink!22,draw=edge,line width=0.3pt,rounded corners=0.5pt] ({102+\i*4},-123.9) rectangle ({105.2+\i*4},-127.1);}
+\node[anchor=west,align=left,text=edge] at (94,-113) {match\\tensor};   % label on the right of the tensor
 \draw[ar] (63,-131.5) -- (63,-137);
 % ---- encoder, tokens, history ----
 \fill[white,draw=edge,line width=0.7pt,rounded corners=2.5pt]
@@ -196,7 +196,7 @@
 \node[anchor=base west] at (143,-133.5) {$\log\mu_{A,\varphi}=\beta_\varphi$};
 \node[anchor=base west] at (151,-145.5) {$+\;c_{AB,\varphi}$};
 \node[anchor=base west] at (151,-157.5) {$+\;\tau_{AB,\varphi}$};
-\node[anchor=base west] at (151,-169.5) {$+\sum_{\mathcal{X}_A}\!a_{p,\varphi}-\sum_{\mathcal{X}_B}\!d_{q,\tilde\varphi}$};
+\node[anchor=base west] at (151,-169.5) {$+\sum_{\mathcal{X}_A}\!a_{p,\varphi}-\sum_{\mathcal{X}_B}\!d_{p,\tilde\varphi}$};
 \node[anchor=base west] at (151,-181.5) {$+\;g_\varphi(\mathcal{X}_A,\mathcal{X}_B)$};
 \node[anchor=base east,text=edge] at (301,-145.5) {match conditions};
 \node[anchor=base east,text=edge] at (301,-157.5) {team records};
@@ -233,7 +233,7 @@
 \draw[ar] (362.25,-49) -- (362.25,-58);
 \draw[ar] (436.75,-49) -- (436.75,-58);
 % ---- recommender with the four penalties of its objective (Appendix B) ----
-% v14: v13's 2 x 2 rows in a larger box (54 bp tall, 9 bp arrows above and below; 1.75 bp inside the panel plate on
+% v14 and v15: v13's 2 x 2 rows in a larger box (54 bp tall, 9 bp arrows above and below; 1.75 bp inside the panel plate on
 % both sides); title and subtitle spaced as Score head; icons and text as in v13
 \draw[box] (319.6,-58) rectangle (465.4,-112);
 \node[font=\fM] at (392.5,-65.5) {Recommender};

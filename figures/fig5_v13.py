@@ -1,4 +1,15 @@
-"""Figure 5 v10 (from fig5_v9.py): data from figures/data_auxdfrn (final attack-and-defence model,
+# fig5_v13 = final Figure 6 of the paper (page layout "text, figure, text"; target height 155 pt, v12 184 pt): fig5_v12 drawn shorter, nothing squeezed,
+#   type sizes unchanged. Photos 27 pt (v12: 32; not below 26), rows 29 pt apart (photo + 2; v12: 34), bars 12 pt (v12: 14, same share of the row), the colour key
+#   2.5 pt nearer the top edge and the rows 14 pt nearer the key. Name, photo and bar still share each row's centre; legend, symbols and totals as v12. svg, pdf and png are kept.
+# fig5_v12: a copy of fig5_v12_preview.py with the final file name; svg, pdf and png are kept.
+# v12 preview (larger player photos): fig5_v11_preview with the head-and-shoulders photos twice as high (32 pt), rows 34 pt apart (photo + 2 pt) and
+#   bars 14 pt thick (v11: 16 pt photos, 17 pt rows, 10 pt bars); name, photo and bar share the row centre. The wider photo column pushes the bar block's left end
+#   right; its right end stays where v11 had it (5 pt before the widest total), so the scale is 6% shorter. Legend, symbols and totals as v11. PNG only.
+# v11 preview (a cut-out player photo right of each name, head and shoulders fitted to the row; the bars move right; legend and symbols unchanged): fig5_v10 with the 2025 Jeonbuk
+#   portal photos (figures/photos/) cut to head and shoulders (the same pixel box for the three, from 8 px above the top of the hair), 16 pt high in a 17 pt row, in one column
+#   after the longest name; the bar block (grid, bars, axis and its label) moves right by the same amount so it starts 4 pt after the photos. Legend, symbols, totals as v10.
+#   PNG only; the Table D7 values are not written (fig5_v10.py writes them).
+"""Figure 5 v10 (final for manuscript v6.4; from fig5_v9.py): data from figures/data_auxdfrn (adopted attack-and-defence model,
 league foreign-player rule), Table D7 values to data_auxdfrn/tableD7_v10.csv, Bismark Adjei Boateng without the hyphen (league English name).
 v8 (from fig5_v7): replacing an absent starter, joint model (count version, A_aux); also writes the Table D7 values
 (data_auxv/tableD7_v9.csv). Layout, star and diamond as in v7.
@@ -10,10 +21,14 @@ the bench is Kwon Chang-hoon. Values relative to the coach's pick against the op
 as in Section 5.3: figures/data_auxv/absence_cands_morning.csv (candidates; bu..ds are changes in our points difference) and
 absence_examples_morning.csv (loss_*: Han Kook-young in the pick's place). Reference row (open bars): Han Kook-young.
 """
+import base64
+import io
 import math
 import os
 
+import numpy as np
 import pandas as pd
+from PIL import Image
 
 import style as S
 from names_v6 import get as name
@@ -53,24 +68,47 @@ hi = max(sum(v for v, _ in d["p"] if v > 0) for d in rows)
 d0, d1 = 2 * math.floor(lo / 2), 2 * math.ceil(hi / 2)
 ticks = list(range(d0, d1 + 1, 2))
 
+PHOTO = {62069: "Han_Kook-young.png", 411440: "Bismark_Adjei_Boateng.png", 214970: "Kwon_Chang-hoon.png"}   # v11: 2025 Jeonbuk photos (K League portal)
+# sources (raw bytes): https://d2tfp74nsbbrkr.cloudfront.net/v1/player/2025/K05/player_<K League id>.png, ids 20170283 (Han), 20230323 (Boateng), 20130108 (Kwon)
+assert sorted(PHOTO) == sorted(d["pid"] for d in rows)
+CROP_PAD, CROP_H = 8, 212          # head and shoulders: from 8 px above the top of the hair, 212 px down (256 x 341 photos), the same box for the three
+PH_H = 27.0                        # v13 (v12: 32, twice v11); rows PH_H + 2 apart
+H_TARGET = 155.0                   # v13: height for the page layout (v12: 184)
+NAME_X, PH_GAP = 23.0, 4.0
+
+
+def head_shoulders(pid):
+    """Head-and-shoulders cut of the portal photo; returns (width at PH_H, base64 PNG)."""
+    im = Image.open(os.path.join(HERE, "photos", PHOTO[pid])).convert("RGBA")
+    top = int(np.nonzero((np.asarray(im)[:, :, 3] > 128).any(1))[0].min()) - CROP_PAD
+    im = im.crop((0, top, im.width, top + CROP_H))
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return PH_H * im.width / im.height, base64.b64encode(buf.getvalue()).decode()
+
+
+PH = {d["pid"]: head_shoulders(d["pid"]) for d in rows}
+PH_X = NAME_X + max(S.text_width(nm(d["pid"]), S.SIZE_L) for d in rows) + PH_GAP   # one photo column after the longest name
+X_L = PH_X + max(w for w, _ in PH.values()) + PH_GAP                                # the bar block starts 4 pt after the photos (v10: 117)
+X_R = 468.0 - 6.0 - max(S.text_width(S.signed(d["tot"]), S.SIZE_S) for d in rows) - 5.0   # v12: right end 5 pt before the widest total, as v11 (v10: 418)
+
 W_IN = 6.5
 fig = S.Fig(W_IN, 10)
-X = S.linear(d0, d1, 117.0, 418.0)
+X = S.linear(d0, d1, X_L, X_R)
 
 # legend: attacking phases (row 1) over their paired defending phases (row 2)
 lx, colw, sq = 8.0, 84.0, 7.5
 for j, k in enumerate(S.PHASES):
     for i, (lab, col) in enumerate(((S.ATT_LABEL[k], S.COLOR[k]), (S.DEF_LABEL[k], S.TINT[k]))):
-        x, y = lx + j * colw, 9.0 + i * 11.5
+        x, y = lx + j * colw, 6.5 + i * 11.5                          # v13: 2.5 pt higher (v12: 9.0)
         fig.rect(x, y - sq / 2, sq, sq, fill=col)
         fig.text(x + sq + 3.5, y, lab, S.SIZE_S, vcenter=True)
 
-pitch, bh = 17.0, 10.0
-y = 44.0
-fig.text(fig.w - 6, y - 7.0, "Total", S.SIZE_S, "end", S.INK2)
-top = y - 3
-ys = [y + i * pitch for i in range(len(rows))]
-bottom = ys[-1] + bh + 3
+pitch, bh = PH_H + 2.0, 12.0                                                      # v13 (v12: 34, 14; v11: 17, 10)
+top = 27.0                                                                         # v13 (v12: 41); the rows are pitch-tall bands below it
+fig.text(fig.w - 6, top + 4.0, "Total", S.SIZE_S, "end", S.INK2)                  # v13: just above the first total, clear below the colour key (top - 4 would sit level with its second line)
+ys = [top + pitch / 2 + i * pitch - bh / 2 for i in range(len(rows))]             # bar tops; bar, name and photo centred in the band
+bottom = top + len(rows) * pitch
 for t in ticks:
     if t:
         fig.line(X(t), top, X(t), bottom, S.GRID, 0.4)
@@ -99,7 +137,10 @@ for d, yy in zip(rows, ys):
         diamond(7.0, yc)
     if not d["ref"] and d["pid"] == BEST:
         star(16.0, yc)
-    fig.text(23.0, yc, nm(d["pid"]), S.SIZE_L, "start", S.INK, vcenter=True)
+    fig.text(NAME_X, yc, nm(d["pid"]), S.SIZE_L, "start", S.INK, vcenter=True)
+    pw, b64 = PH[d["pid"]]                                                  # v11: head and shoulders, centred on the row
+    fig.add(f'<image x="{PH_X:.2f}" y="{yc - PH_H / 2:.2f}" width="{pw:.2f}" height="{PH_H:.2f}" preserveAspectRatio="xMidYMid meet" '
+            f'href="data:image/png;base64,{b64}"/>')
     pos = neg = 0.0
     for v, col in d["p"]:
         if v == 0:
@@ -127,22 +168,9 @@ ky2 = ky1 + 11.5
 fig.rect(6.0 + 0.45, ky2 - 3.0 + 0.45, 8.0 - 0.9, 6.0 - 0.9, fill=S.WHITE, stroke=S.TOTAL, sw=0.9)
 fig.text(17.0, ky2, "Absent starter", S.SIZE_S, "start", S.INK, vcenter=True)
 fig.h = max(bottom + 2 + 2.5 + 2 + S.CAP_H * S.SIZE_S + 4 + S.CAP_H * S.SIZE_L + 2 + 5, ky2 + 8)
-fig.save("fig5_v10")
-print("fig5_v10 saved", fig.w, round(fig.h, 1), [(nm(d["pid"]), d["coach"], d["ref"], round(d["tot"], 2)) for d in rows], "domain", d0, d1)
+assert abs(fig.h - H_TARGET) <= 1.0, fig.h
+fig.save("fig5_v13")
+print("fig5_v13 saved", fig.w, round(fig.h, 1), [(nm(d["pid"]), d["coach"], d["ref"], round(d["tot"], 2)) for d in rows], "domain", d0, d1,
+      "| photo x", round(PH_X, 1), "w", [round(w, 1) for w, _ in PH.values()], "| bars X", round(X(d0), 1), round(X(d1), 1), "length", round(X(d1) - X(d0), 1),
+      "| totals start", round(fig.w - 6 - max(S.text_width(S.signed(d["tot"]), S.SIZE_S) for d in rows), 1))
 
-# ---------------- Table D7 values (expected eleven of FC Anyang, relative to the coach's pick); opponent columns = raw change
-T = []
-for rank, d in enumerate([x for x in rows if not x["ref"]], 1):
-    vals = dict(zip(ATT + DEF, [v for v, _ in d["p"]]))
-    T.append(dict(rank=rank, player_id=d["pid"], player=nm(d["pid"]), pos="CM", role="coach's pick" if d["coach"] else "candidate",
-                  **{f"our_{k}": round(vals[k], 2) + 0.0 for k in ATT}, **{f"opp_{k}": round(-vals[dk], 2) + 0.0 for k, dk in zip(ATT, DEF)},
-                  dD=round(d["tot"], 2) + 0.0))
-vals = dict(zip(ATT + DEF, [v for v, _ in [x for x in rows if x["ref"]][0]["p"]]))
-T.append(dict(rank="", player_id=ABSENT, player=nm(ABSENT), pos="CM", role="absent starter (in the coach's pick's place)",
-              **{f"our_{k}": round(vals[k], 2) + 0.0 for k in ATT}, **{f"opp_{k}": round(-vals[dk], 2) + 0.0 for k, dk in zip(ATT, DEF)},
-              dD=round(float(EX.loss_total), 2)))
-Tb = pd.DataFrame(T)
-Tb["order"] = Tb.dD.rank(ascending=False).astype(int)
-Tb = Tb.sort_values("order")
-Tb.to_csv(os.path.join(HERE, "data_auxdfrn", "tableD7_v10.csv"), index=False)
-print(Tb.to_string(index=False))

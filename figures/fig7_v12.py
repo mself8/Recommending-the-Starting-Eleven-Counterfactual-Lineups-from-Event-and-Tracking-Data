@@ -1,4 +1,5 @@
-# Final version: copy of fig7_v12_preview.py with the data switched to figures/data_auxdfrn and the final file name; svg, pdf and png are kept.
+# fig7_v12 = final Figure 7 of the paper (FC Anyang back line): fig7_v11.py with month-day date labels ("Mar 2", American style); svg, pdf and png are kept.
+# Final for manuscript v6.4: copy of fig7_v12_preview.py with the data switched to figures/data_auxdfrn and the final file name; svg, pdf and png are kept.
 """Figure 7 v10: the season strip of fig7_v9 alone (no pitches, arrow or legend), redrawn larger; FC Anyang 2026 (K League 1).
 Two rows of 35 league matches in order, recommended and coach: dark cell = back three, light cell = back four; under the coach row, a band per
 period with the number of matches, league points per match and dates. No player names, no phase colours. Data: figures/data/
@@ -21,7 +22,7 @@ assert (f"{P3:.2f}", f"{P4:.2f}") == ("1.00", "1.38")
 
 def nice(d):
     d = date.fromisoformat(str(d)[:10])
-    return f"{d.day} {d.strftime('%b')}"
+    return f"{d.strftime('%b')} {d.day}"
 
 
 fig = S.Fig(6.5, 10)
@@ -57,5 +58,5 @@ for a, b, n, p, fill in ((0, 5, "6 matches", P3, "#b8bfea"), (6, 34, "29 matches
     fig.text(cx, y0 + 12.0, f"{p:.2f} league points per match", S.SIZE_L, "middle", S.INK)
     fig.text(cx, y0 + 22.5, f"{nice(SH.date.iloc[a])} – {nice(SH.date.iloc[b])}", S.SIZE_S, "middle", S.INK2)
 fig.h = y_band + 7.0 + 12.0 + 22.5 + 8.0
-fig.save("fig7_v11")
-print("fig7_v11 saved", fig.w, round(fig.h, 1), "| v9 height 387.8 -> ratio", round(fig.h / 387.8, 2))
+fig.save("fig7_v12")
+print("fig7_v12 saved", fig.w, round(fig.h, 1), "| v9 height 387.8 -> ratio", round(fig.h / 387.8, 2))

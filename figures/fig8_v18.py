@@ -1,20 +1,29 @@
-# v13: fig8_v12 with every goal drawn as a classic football (FC Anyang black, Daejeon grey), Matheus Oliveira's two goals ringed in blue as his entry; caption "blue rings: his entry and goals".
-# v12 (rings on the substitutions of players the model left out or put in, like the abstract figure): fig8_v11 with a ring and minute on every substitution tied to the recommendation (added and brought on, left out and taken off), and a ring entry in the legend; legend words Both / Coach only / Model only / Substituted toward the recommendation.
-# v11 = final for manuscript v6.4: fig8_v9.py (v6.3 drawing: kept grey, left out red, added blue; Matheus Oliveira's marks blue) on figures/data_auxdfrn.
-"""Figure 9 of the paper (case study), v8 (from fig8_v7; right panels show cumulative points instead of cumulative points per 90): one match, FC Anyang 3-2 Daejeon Hana Citizen, 2025-08-24 (match 165460, Anyang at home), full
-width, joint model (count version, A_aux). Drawing as in v6.
-
-Left: the coach's eleven (4-1-2-2-1) and the recommended eleven (4-4-2; the same eleven and places as with the earlier model): red = left
-out by the recommendation, blue = added by it, grey = kept; ring and football minute on every player substituted during the match. Below:
-the phase card for Matheus Oliveira in place of Han Ga-ram (one change from the coach's eleven, opponent = Daejeon's confirmed eleven).
-Right: each team's phase points. Observed = points so far, a step at the end of every scoring segment; no forecast is
-drawn (it is one total per match); the half-time line carries the one substitution of the card, Matheus Oliveira coming on. Dashed vertical line = half-time. Goals: filled = FC Anyang, open = Daejeon; Matheus Oliveira's two goals ringed.
-Data: figures/data_auxdfrn/fig8_anyang_daejeon_{xi,card,segments,pred,events}.csv (pipe/recommend_auxv/story_fig8.py, run through frn/run_story_frn.py).
-"""
+# fig8_v18 = final Figure 9 of the paper: a copy of fig9_card_preview8.py, a Total line at the natural size (400 pt); svg, pdf and png are kept.
+"""Figure 9 preview 8 (the card total as a text line in Figures 5 and 9 as well, so that every phase card has the same design):
+fig8_v16 (Figure 9 of manuscript v6.46 = preview 7) with the Total bar back to the line "Total +10.94" (preview 6) and the phase bars back on
+preview 6's scale (-0.3 to 3.3). Photos (41.1 x 52.8 pt), the bent line, the pitches and the tightened gaps of preview 7 unchanged.
+PNG only (preview; svg and pdf removed). Preview 7 note follows.
+Figure 9 preview 7 (from fig8_v15 = preview 6: the total as a bar, the face photos back at their earlier size, a line from the player to the phase card):
+fig8_v15 with
+  - the card's total as a bar, as the Total bar of Figure 5's card (dark grey S.TOTAL, its value inside in white, the phase bars' scale; no attack or
+    defense bars), so the phase bars get shorter;
+  - the photos back at preview 5's size (41.1 x 52.8 pt) within fig8_v15's height (401.5 pt, Figure 9 must stay on page 17): the gaps tightened instead
+    (top 2 -> 1.5, photo to names 2.5 -> 2, names to card 6 -> 4.5, card padding 5 -> 4 and its gaps 5 / 6 -> 4 / 5, card to "Coach" 10 -> 6.5,
+    title to pitch 19.5 -> 17.5, pitch to legend 11 -> 9, under the legend 4 -> 3, bottom margin 6 -> 5); the pitches stay at preview 6's 86.8 pt;
+  - a bent line from Matheus Oliveira's dot to the card (grey, 0.5 pt, as the lines of Figures 4 and 5): level to the right from his ring, out past the
+    recommended pitch's touchline, then straight up to the card's lower edge; drawn only if both legs keep 3 pt clear of every label, title and dot.
+Everything else as fig8_v15. Data: figures/data_auxdfrn/fig8_anyang_daejeon_* (as v13).
+Photos (K League portal photo server, transparent PNG, figures/photos/):
+  Han_Ga-ram_2025.png        <- https://d2tfp74nsbbrkr.cloudfront.net/v1/player/2025/K27/player_20240080.png
+  Matheus_Oliveira_2025.png  <- https://d2tfp74nsbbrkr.cloudfront.net/v1/player/2025/K27/player_20240078.png
+PNG only (preview; svg and pdf removed)."""
+import base64
+import io
 import math
 import os
 
 import pandas as pd
+from PIL import Image
 
 import figv5 as F
 import style as S
@@ -34,10 +43,12 @@ PAIR = {78400: 187331, 145741: 600644, 503218: 375700, 500848: 500836}     # in 
 W_IN = 6.5
 fig = S.Fig(W_IN, 10)
 
-# ======================= left: two elevens
-PW, GAP = 124.0, 8.0
+# ======================= layout (v13's columns: left 6-262 pt, plot area from 306 pt)
+LEFT_W = 256.0                      # v13's left column (2 x 124 + 8)
+PW, GAP = 124.0 * 0.7, 12.0         # pitches 70 % of v13 (preview 5: 80 %), 12 pt apart (preview 5: 8)
+PH_H_FIX = 52.8                     # photo height of preview 5 (preview 6: 39.0)
+H_MAX = 401.5                       # height of fig8_v15: Figure 9 has to stay on page 17 (gaps tightened below to keep it)
 xL = 6.0
-top_hdr, top = 10.5, 30.0
 coach = XI[XI.xi == "감독"].copy()
 rec = XI[XI.xi == "추천"].copy()
 coach["k"] = range(len(coach))
@@ -80,8 +91,8 @@ def place_fixed(items, dots, bounds, size=S.SIZE_S, restarts=300, seed=7, force=
         mid = y + a / 2 - (nl - 1) * F.LEAD * size / 2
         for dy_ in (-6.0, 6.0):
             cands += [("right~", x + r + 2.2, mid + dy_, "start", 2.6), ("left~", x - r - 2.2, mid + dy_, "end", 2.6)]
-        if force and k in force:                                   # a fixed place for this label (checked by eye)
-            cands = [c_ for c_ in cands if c_[0] == force[k]]
+        if force and k in force:                                   # a fixed place for this label (checked by eye); the first candidate of that name ("below+" = 5 pt down)
+            cands = [c_ for c_ in cands if c_[0] == force[k]][:1]
         o = []
         near = [(dx - dr, dy - 14.0, dx + dr, dy + 14.0) for dx, dy, dr in dots if (dx, dy) != (x, y)]   # just above or below another player
         for nm_, tx, ty, anc, pref in cands:
@@ -116,12 +127,93 @@ def place_fixed(items, dots, bounds, size=S.SIZE_S, restarts=300, seed=7, force=
     return {k: opts[k][best[k]][0] for k in keys}
 
 
+
+
+# ======================= left, top: photos, names, v13's bar list
+PHOTO_DIR = os.path.join(HERE, "photos")
+
+
+def photos_b64(files, max_h=640):
+    """As fig5_card_preview2: the transparent rows above the higher head cut at the same height in both photos (one scale), scaled down to max_h pixels;
+    returns [(base64 PNG, width / height)]."""
+    ims = [Image.open(os.path.join(PHOTO_DIR, f)).convert("RGBA") for f in files]
+    top_ = max(0.0, min(im.getchannel("A").getbbox()[1] / im.size[1] for im in ims) - 0.01)
+    out = []
+    for im in ims:
+        im = im.crop((0, round(top_ * im.size[1]), im.size[0], im.size[1]))
+        if im.size[1] > max_h:
+            im = im.resize((round(im.size[0] * max_h / im.size[1]), max_h), Image.LANCZOS)
+        buf = io.BytesIO(); im.save(buf, "PNG")
+        out.append((base64.b64encode(buf.getvalue()).decode(), im.size[0] / im.size[1]))
+    return out
+
+
+c = CARD[CARD.card.str.contains("Matheus Oliveira")].iloc[0]
+DK = {"bu": "hb", "cr": "mb", "fin": "lb", "tr": "dt", "sp": "ds"}
+rows = [(S.ATT_LABEL[k], float(c[k]), S.COLOR[k]) for k in S.PHASES] + [(S.DEF_LABEL[k], float(c[DK[k]]), S.TINT[k]) for k in S.PHASES]
+total = float(c.total)
+assert abs(sum(v for _, v, _ in rows) - total) < 1e-3
+pitch_h = 105.0 * PW / 68.0
+HI = {"cr", "fin", "mb"}                                         # rows named in Section 6
+rowsk = [(k, S.ATT_LABEL[k], float(c[k]), S.COLOR[k]) for k in S.PHASES] + [(DK[k], S.DEF_LABEL[k], float(c[DK[k]]), S.TINT[k]) for k in S.PHASES]
+pad, rh, bh, gap, y_sum_gap = 4.0, 11.4, 7.0, 4.0, 12.0         # rows 11.4, bars 7; the total as one line 12 pt under the last row (preview 6)
+card_h = pad + 10 * rh + gap + y_sum_gap + 4.0 + pad
+CARD_GAP = 4.5                                                   # names' baseline to the card (preview 4: 6)
+HDR_GAP = 6.5                                                    # card to the cap top of "Coach" (preview 6: 10)
+y_ph = 1.5
+PH_H = PH_H_FIX
+PHOTOS = photos_b64(["Han_Ga-ram_2025.png", "Matheus_Oliveira_2025.png"])
+y_card = y_ph + PH_H + 2.0                                     # cap top of the names (preview 6: 2.5 under the photos)
+size = S.SIZE_L
+wl_, wr_ = S.text_width(name(HGR), size), S.text_width(name(MO), size)
+x_lab = xL + LEFT_W / 2 - (wl_ + 4.0 + 1.5 * size + 4.0 + wr_) / 2   # as S.arrow_label
+for (b64, ar), cx_ in zip(PHOTOS, (x_lab + wl_ / 2, x_lab + wl_ + 8.0 + 1.5 * size + wr_ / 2)):   # one photo over each name
+    pw = PH_H * ar
+    fig.add(f'<image x="{cx_ - pw / 2:.2f}" y="{y_ph:.2f}" width="{pw:.2f}" height="{PH_H:.2f}" preserveAspectRatio="xMidYMax meet" href="data:image/png;base64,{b64}"/>')
+S.arrow_label(fig, xL + LEFT_W / 2, y_card + S.CAP_H * S.SIZE_L, name(HGR), name(MO), size=S.SIZE_L)
+# card (preview 4 form), as wide as the column
+bx, CW = xL + 2.0, LEFT_W - 6.0
+by = y_card + S.CAP_H * S.SIZE_L + CARD_GAP
+LABW = max(S.text_width(lab, S.SIZE_S, "bold") for _, lab, _, _ in rowsk) + 6.0
+X = S.linear(-0.3, 3.3, bx + pad + LABW, bx + CW - pad - 2.0)    # phase values only, as preview 6 (preview 7: -0.3 to 11.2 for the total bar)
+assert all(-0.3 <= v <= 3.3 for _, _, v, _ in rowsk)
+xz = X(0.0)
+fig.rect(bx, by, CW, card_h, fill=S.WHITE, stroke="#9a9a9a", sw=0.5, rx=2.0)
+ys = []
+for i, (key, lab, v, col) in enumerate(rowsk):
+    yy = by + pad + i * rh + (gap if i >= 5 else 0.0)
+    ys.append(yy)
+    hit = key in HI
+    yc = yy + rh / 2
+    if hit:
+        fig.rect(bx + 1.0, yy + 0.3, CW - 2.0, rh - 0.6, fill="#efefef")
+    fig.text(bx + pad + LABW - 4.0, yc, lab, S.SIZE_S, "end", S.INK if hit else S.INK2, "bold" if hit else "normal", vcenter=True)
+    fig.rect(min(X(v), xz), yc - bh / 2, abs(X(v) - xz), bh, fill=col)
+    if hit:
+        txt = S.signed(v, 2); tw = S.text_width(txt, S.SIZE_S, "bold"); inside = tw + 3.0 <= abs(X(v) - xz)
+        assert v >= 0
+        fig.text(X(v) - 1.5 if inside else X(v) + 2.0, yc, txt, S.SIZE_S, "end" if inside else "start", S.text_on(col) if inside else S.INK, "bold", vcenter=True)
+fig.line(xz, ys[0] + 0.5, xz, ys[-1] + rh - 0.5, S.AXIS, 0.5)
+# total as one line: grey label, bold value (preview 6, Figure 4's card)
+yt = ys[-1] + rh + y_sum_gap
+fig.text(bx + pad + 2.0, yt, "Total", S.SIZE_S, "start", S.INK2, vcenter=True)
+fig.text(bx + pad + 2.0 + S.text_width("Total", S.SIZE_S) + 3.0, yt, S.signed(total, 2), S.SIZE_S, "start", S.INK, "bold", vcenter=True)
+c_bot = by + card_h
+left_right = bx + CW
+
+# ======================= left, bottom: two elevens (v13 rules) and the legend
+top_hdr = c_bot + HDR_GAP + S.CAP_H * S.SIZE_L
+top = top_hdr + 17.5                                          # v13: 19.5 from the title to the pitch
+xP = xL + (LEFT_W - (2 * PW + GAP) - 10.0) / 2                 # the two pitches centred in the column (10 pt for labels right of the second)
+obst, mo_dot = [], None                                      # titles, labels and dots the card line must keep clear of
 pitch_h = 0.0
 for i, (d, lab, col) in enumerate(((coach, "Coach", RED), (rec, "Recommended", BLUE))):
     d = d.sort_values(["line", "lane", "k"])
-    x0 = xL + i * (PW + GAP)
+    x0 = xP + i * (PW + GAP)
     fig.text(x0 + PW / 2, top_hdr, lab, S.SIZE_L, "middle", S.INK)
     fig.text(x0 + PW / 2, top_hdr + 11.5, d["shape"].iloc[0], S.SIZE_S, "middle", S.INK2)
+    for t_, sz_, yb_ in ((lab, S.SIZE_L, top_hdr), (d["shape"].iloc[0], S.SIZE_S, top_hdr + 11.5)):
+        w_ = S.text_width(t_, sz_); obst.append((t_, (x0 + PW / 2 - w_ / 2, yb_ - S.CAP_H * sz_, x0 + PW / 2 + w_ / 2, yb_ + 0.24 * sz_)))
     P, s_ = F.draw_pitch_v(fig, x0, top, PW)
     pitch_h = 105 * s_
     pos = F.positions(d.to_dict("records"))
@@ -134,70 +226,83 @@ for i, (d, lab, col) in enumerate(((coach, "Coach", RED), (rec, "Recommended", B
             fig.circle(x, y, F.RING_R, "none", col if pid in changed else RING_KEPT, 0.9)
         fig.circle(x, y, F.DOT_R, col if pid in changed else F.DOT_GREY)
         dots.append((x, y, F.RING_R if pid in subs else F.DOT_R))
+        if i == 1 and pid == MO:
+            mo_dot = (x, y)
+        else:
+            r_ = F.RING_R if pid in subs else F.DOT_R
+            obst.append(("dot", (x - r_, y - r_, x + r_, y + r_)))
         if pid in changed or (pid in subs and i == 0):          # names: every marked player on the coach pitch
             items.append((pid, x, y, F.RING_R if pid in subs else F.DOT_R, [name(pid)] + ([subs[pid]] if pid in subs else [])))
         elif pid in subs:                                         # recommended pitch: a kept player who was substituted, minute only
             items.append((pid, x, y, F.RING_R, [subs[pid]]))
     items.sort(key=lambda it: -max(S.text_width(t, S.SIZE_S, "bold") for t in it[4]))
     # recommended pitch: the four midfielders sit in one row, so their labels are fixed above / below by hand
-    FORCE = {145741: "above", 503218: "below", 146169: "below-left", 354875: "below"} if i == 1 else None
+    # v13's places where they still fit on the smaller pitch (Yago Cesar left, Han Ga-ram right, Kim Young-chan and Lee Chang-yong below, Kim Jeong-hyeon
+    # above); changed: Thomas Oude Kotte above (below he would meet Han Ga-ram's label), Matheus Oliveira above (below he would meet Kim Jeong-hyeon's),
+    # Chae Hyeon-u 5 pt lower (clear of Kim Jeong-hyeon's ring)
+    FORCE = ({375700: "left~", 600644: "above", 500836: "right", 187331: "below"} if i == 0 else   # Yago Cesar 6 pt higher (preview 4) on the smaller pitch
+             {145741: "above", 503218: "below+", 146169: "below-left", 354875: "below", MO: "above", 78400: "below"})
     lab_ = place_fixed(items, dots, (x0 + 1.5, top + 1.5, x0 + PW - 1.5 + (10.0 if i == 1 else 0.0), top + pitch_h - 1.5), force=FORCE)   # the right margin is free
     for pid, (tx, ty, anc, ls, _b) in lab_.items():
+        left_right = max(left_right, _b[2])
+        obst.append((ls[0], _b))
         for j_, t in enumerate(ls):
             bold = j_ == 0 and not (t.startswith("off ") or t.startswith("on "))
             fig.text(tx, ty + j_ * F.LEAD * S.SIZE_S, t, S.SIZE_S, anc, S.INK, "bold" if bold else "normal", halo=True)
 left_w = 2 * PW + GAP
-lg_y = top + pitch_h + 11.0
+lg_y = top + pitch_h + 9.0                                    # v13: 11
 LEG = [("dot", F.DOT_GREY, "Both"), ("dot", RED, "Coach only"), ("dot", BLUE, "Model only"),     # v12 legend words
        ("ring", RING_KEPT, "Substituted toward the recommendation")]
 for n_, (kind, col, txt) in enumerate(LEG):
-    lx = xL + 4.0 + (n_ % 3) * (left_w / 3) if n_ < 3 else xL + 4.0      # the three dots in one row, the ring below
+    lx = xP + 4.0 + (n_ % 3) * (left_w / 3) if n_ < 3 else xP + 4.0      # the three dots in one row, the ring below
     ly = lg_y + (0 if n_ < 3 else 10.5)
     if kind == "dot":
         fig.circle(lx, ly, F.DOT_R, col)
     else:
         fig.circle(lx, ly, F.RING_R, "none", col, 0.9)             # an open ring, as in the abstract figure
     fig.text(lx + 8.0, ly, txt, S.SIZE_S, "start", S.INK, vcenter=True)
-    assert lx + 8.0 + S.text_width(txt, S.SIZE_S) <= xL + left_w + 2.0, txt
-legend_bottom = lg_y + 10.5 + 4.0
+    assert lx + 8.0 + S.text_width(txt, S.SIZE_S) <= xP + left_w + 2.0, txt
+legend_bottom = lg_y + 10.5 + 3.0                             # v13: + 4
+left_bottom = legend_bottom
+# bent line from Matheus Oliveira's dot to the card: level to the right out of his ring, past the recommended pitch's touchline, then up to the card
+sx, sy = mo_dot
+x_rec_right = xP + 2 * PW + GAP                                  # right touchline of the recommended pitch
 
-# ---------------- phase card: Han Ga-ram -> Matheus Oliveira
-c = CARD[CARD.card.str.contains("Matheus Oliveira")].iloc[0]
-DK = {"bu": "hb", "cr": "mb", "fin": "lb", "tr": "dt", "sp": "ds"}
-rows = [(S.ATT_LABEL[k], float(c[k]), S.COLOR[k]) for k in S.PHASES] + [(S.DEF_LABEL[k], float(c[DK[k]]), S.TINT[k]) for k in S.PHASES]
-total = float(c.total)
-assert abs(sum(v for _, v, _ in rows) - total) < 1e-3
-y_card = legend_bottom + 14.0
-S.arrow_label(fig, xL + left_w / 2, y_card + S.CAP_H * S.SIZE_L, name(HGR), name(MO), size=S.SIZE_L)
-lab_r = xL + 70.0
-Xc = S.linear(-2.2, 9.5, lab_r + 4.0, xL + left_w - 24.0)
-rp, bh = 9.2, 6.0
-y = y_card + 14.0
-ys = []
-for i in range(len(rows)):
-    if i == 5:
-        y += 3.0
-    ys.append(y)
-    y += rp
-y_tot = y + 3.0
-c_top, c_bot = ys[0] - 2.0, y_tot + bh + 2.0
-for (lab, v, col), yy in zip(rows, ys):
-    fig.text(lab_r, yy + bh / 2, lab, S.SIZE_S, "end", S.INK, vcenter=True)
-    S.hbar(fig, Xc, yy, bh, 0.0, v, col)
-    fig.text(Xc(v) + (2.5 if v >= 0 else -2.5), yy + bh / 2, S.signed(v), S.SIZE_S, "start" if v >= 0 else "end", S.INK2, vcenter=True)
-fig.text(lab_r, y_tot + bh / 2, "Total", S.SIZE_S, "end", S.INK, vcenter=True)
-S.hbar(fig, Xc, y_tot, bh, 0.0, total, S.TOTAL)
-fig.text(Xc(total) + 2.5, y_tot + bh / 2, S.signed(total), S.SIZE_S, "start", S.INK, vcenter=True)
-fig.line(Xc(0), c_top, Xc(0), c_bot, S.AXIS, 0.7)
-left_bottom = c_bot
+
+def poly_clear(pts):
+    """Smallest distance (pt) from a polyline to the titles, labels and dots of both pitches, and the nearest one."""
+    best, who = 1e9, None
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        n = max(2, int(math.hypot(x2 - x1, y2 - y1)))
+        for t in [k / n for k in range(n + 1)]:
+            px, py = x1 + t * (x2 - x1), y1 + t * (y2 - y1)
+            for nm_, b_ in obst:
+                dd = math.hypot(max(b_[0] - px, 0.0, px - b_[2]), max(b_[1] - py, 0.0, py - b_[3]))
+                if dd < best:
+                    best, who = dd, nm_
+    return best, who
+
+
+line_pts, line_clear = None, (0.0, None)
+for x_turn in [x_rec_right + 6.0 + 2.0 * k for k in range(int((bx + CW - 6.0 - x_rec_right - 6.0) / 2.0) + 1)]:   # the turn as close to the pitch as it can be
+    pts_ = [(sx + F.RING_R + 0.6, sy), (x_turn, sy), (x_turn, c_bot)]
+    cl_ = poly_clear(pts_)
+    if cl_[0] >= 3.0:
+        line_pts, line_clear = pts_, cl_
+        break
+LINE_DRAWN = line_pts is not None
+if LINE_DRAWN:
+    fig.path("M" + " L".join(f"{x:.2f},{y:.2f}" for x, y in line_pts), stroke=S.INK2, sw=0.5)
+print("  card line:", "drawn" if LINE_DRAWN else "left out", "| turn at x", round(line_pts[1][0], 1) if LINE_DRAWN else None,
+      "| clearance", round(line_clear[0], 1), "pt, nearest:", line_clear[1])
 
 # ======================= right: phase points per 90 over the match
-xr0 = xL + left_w + 44.0            # left edge of the plot area (y labels sit left of it)
+xr0 = xL + LEFT_W + 44.0            # left edge of the plot area (y labels sit left of it), as v13
 xr1 = fig.w - 8.0
 Xt = S.linear(0.0, T_MATCH, xr0, xr1)
 Y_LO, Y_HI = 0.0, 165.0
 yt = [0, 50, 100, 150]
-strip_top = top - 4.0                                         # goal strip
+strip_top = 26.0                                              # goal strip, at v13's height (v13: top - 4 with top = 30)
 
 import math as _m
 
@@ -317,6 +422,13 @@ if mo_x:
     w_mo = S.text_width(name(MO), S.SIZE_S, "bold")
     fig.text(min(sum(mo_x) / len(mo_x) + w_mo / 2, xr1), yb + 7.0 + S.CAP_H * S.SIZE_S, name(MO), S.SIZE_S, "end", S.INK, "bold")
 
-fig.h = max(left_bottom, y_axis + 4.5 + 2 * S.CAP_H * S.SIZE_S + 6.0) + 6.0
-fig.save("fig8_v13")
-print("fig8_v12 saved", fig.w, round(fig.h, 1), "card total", round(total, 2))
+# dashed line halfway between the columns (Figures 3 and 4 style), clear of the rotated "Observed phase points"
+ylab_left = xr0 - 26.0 - S.CAP_H * S.SIZE_S                    # left edge of the rotated y label
+x_sep = (left_right + ylab_left) / 2
+assert left_right + 3.0 <= x_sep <= ylab_left - 3.0, (left_right, ylab_left)
+fig.h = max(left_bottom, y_axis + 4.5 + 2 * S.CAP_H * S.SIZE_S + 6.0) + 5.0                  # v13: + 6
+assert fig.h <= H_MAX + 1e-6, fig.h
+fig.line(x_sep, 6.0, x_sep, fig.h - 6.0, S.AXIS, 0.5, dash="2.5,2")
+fig.save("fig8_v18")
+print("saved", fig.w, round(fig.h, 1), "| photos", round(PH_H * min(ar for _, ar in PHOTOS), 1), "x", round(PH_H, 1), "| pitch", round(PW, 1), "(v13 124)", "| panels", round(ph, 1),
+      "| left content to", round(left_right, 1), "separator", round(x_sep, 1), "y label from", round(ylab_left, 1), "| card", round(card_h, 1), "| total", round(total, 2))
