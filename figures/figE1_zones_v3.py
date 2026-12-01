@@ -1,12 +1,12 @@
-"""Figure A1 (Figure E1 v2 in the drafts): v1 with a 230 pt pitch and the arrow 3 pt closer, so the appendix fits the last page.
-Figure A1: the 12 zones of the player record (full-width canvas, pitch centred).
+"""Figure B1 v3 (12-02): v2 with a 185 pt pitch (was 230), so Figure B1 fits on the page of Appendix B.1 in Word as well; font sizes unchanged.
+Figure B1: the 12 zones of the player record (full-width canvas, pitch centred).
 Zones follow pipe/tensor/zones.py: length in quarters; lanes 3 | 1 | 3 | 5, the five lanes split at 34 ± 9.16 m and 34 ± 20.16 m.
-Usage: python figE1_zones_v2.py [outdir]   (outdir = folder for the output files; default: figures/)"""
+Usage: python figE1_zones_v3.py [outdir]   (outdir = folder for the output files; default: figures/)"""
 import os, sys
 import style as S
 
 W_IN = 6.5
-PW = 230.0                                  # pitch width in points
+PW = 185.0                                  # pitch width in points
 s = PW / 105.0
 x0, y0 = (W_IN * 72 - PW) / 2, 6.0
 fig = S.Fig(W_IN, y0 + 68 * s + 27.0)
@@ -30,4 +30,4 @@ xa_, xb_ = P(30, 0)[0], P(75, 0)[0]
 S.arrow(fig, xa_, yb_, xb_, yb_, S.INK, sw=0.8)
 fig.text((xa_ + xb_) / 2, yb_ + 11, "Attacking direction", size=S.SIZE_S, anchor="middle")
 out = sys.argv[1] if len(sys.argv) > 1 else S.HERE
-fig.save("figE1_zones_v2", outdir=out)
+fig.save("figE1_zones_v3", outdir=out)

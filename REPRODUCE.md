@@ -16,8 +16,8 @@ the paper; the check was first run on an earlier draft and repeated for the fina
 
 ## Result of the check
 
-- Numbers listed: **593** (394 results, 185 settings, 14 external facts).
-- Results: 394 match (380 against outputs regenerated in this check, 14 against saved outputs of steps not rerun), 0 differ, 0 not checked.
+- Numbers listed: **585** (386 results, 185 settings, 14 external facts).
+- Results: 386 match (372 against outputs regenerated in this check, 14 against saved outputs of steps not rerun), 0 differ, 0 not checked.
 - Settings: 185 match the code, 0 differ.
 - External facts (not produced by the code): 14.
 
@@ -112,7 +112,7 @@ Commands run from the release root unless a folder is given; `<DATA>` = `DATA_RO
 | PA, PB, PC | Text numbers that no other script prints | `python paper/numbers_A.py`, `numbers_B.py`, `numbers_C.py` (`numbers_B.py` also reads the player phase points of P2 and the input tensor of D2) | `plan/numbers_{A,B,C}.json` | yes |
 | F1 | Figure 1 | `cd figures/overview && bash build_v19.sh` | `figures/fig1_v19.{png,svg,pdf}` | yes: PNG and SVG byte-identical |
 | F2 | Figure 2 | `cd pipe/labels && python fig2_possessions.py --pick 165428:4640:195,165320:2354:292,165350:316:218`; `cd figures && python fig2.py` | `figures/data/fig2_possessions.csv`, `figures/fig2.*` | yes |
-| F3-F9, FB1 | Figures 3-9 and B1 | `cd figures && python <script> > ../plan/logs/<script>.out`: 3 `fig3a_v20.py`, 4 `fig4_ulsan_v11.py`, 5 `fig4_v13.py`, 6 `fig5_v13.py`, 7 `fig7_v12.py`, 8 `fig6_v25.py`, 9 `fig8_v18.py`, B1 `figE1_zones_v2.py`; Figures 3-6, 8 and 9 also read the photos and emblems in `figures/photos/` and `figures/logos/` (not included) | `figures/<script>.{svg,png,pdf}`, `plan/logs/` | yes: PNG and SVG byte-identical |
+| F3-F9, FB1 | Figures 3-9 and B1 | `cd figures && python <script> > ../plan/logs/<script>.out`: 3 `fig3a_v20.py`, 4 `fig4_ulsan_v11.py`, 5 `fig4_v13.py`, 6 `fig5_v13.py`, 7 `fig7_v12.py`, 8 `fig6_v25.py`, 9 `fig8_v18.py`, B1 `figE1_zones_v3.py`; Figures 3-6, 8 and 9 also read the photos and emblems in `figures/photos/` and `figures/logos/` (not included) | `figures/<script>.{svg,png,pdf}`, `plan/logs/` | yes: PNG and SVG byte-identical |
 
 (1) Data preparation from the licensed raw event and tracking data (hours of computation); its saved outputs are the inputs of
 the steps that were rerun. (2) Not rerun for time; the numbers that come from them were read from their saved outputs.
@@ -174,14 +174,6 @@ Some keys contain the Korean row or column labels that the scripts write into th
 | A-044 | 4.1: HIGFormer, which scores a whole roster with one number per match, reaches | 0.051 | M3 | `repo/plan/results_table3_teamseason.md` | `re:^\\| HIGFormer \\|(?:[^\|]*\\|){5} ([−0-9.-]+) \\|$` | match (rerun) |
 | A-045 | 4.1: without tracking data it loses the 21 tracking rows | 21 | PC | `repo/plan/numbers_C.json` | `tensor/rows_by_family/T` | match (rerun) |
 | A-046 | 4.1: without event data the 51 event and goalkeeper rows are left empty | 51 | PC | `repo/plan/numbers_C.json` | `tensor/event_and_goalkeeper_rows` | match (rerun) |
-| A-047 | 4.1: removing match conditions lowers R2 of D per team-match to | 0.148 | M4b | `repo/plan/abl5_result.md` | `re:^\\| w/o\ match\ conditions \\| [^\|]+ \\| [^\|]+ \\| ([−0-9.-]+) \\|` | match (rerun) |
-| A-048 | 4.1: removing team records lowers R2 of D per team-match to | 0.172 | M4b | `repo/plan/abl5_result.md` | `re:^\\| w/o\ team\ records \\| [^\|]+ \\| [^\|]+ \\| ([−0-9.-]+) \\|` | match (rerun) |
-| A-049 | 4.1: removing tracking data lowers R2 of D per team-match to | 0.163 | M4b | `repo/plan/abl5_result.md` | `re:^\\| w/o\ tracking\ data \\| [^\|]+ \\| [^\|]+ \\| ([−0-9.-]+) \\|` | match (rerun) |
-| A-050 | 4.1: removing event data lowers R2 of D per team-match to | 0.198 | M4b | `repo/plan/abl5_result.md` | `re:^\\| w/o\ event\ data \\| [^\|]+ \\| [^\|]+ \\| ([−0-9.-]+) \\|` | match (rerun) |
-| A-051 | 4.1: removing match conditions lowers R2 of D over team-season averages to | 0.656 | M4b | `repo/plan/abl5_result.md` | `re:^\\| w/o\ match\ conditions \\|(?: [^\|]+ \\|){5} ([−0-9.-]+) \\|$` | match (rerun) |
-| A-052 | 4.1: removing team records lowers R2 of D over team-season averages to | 0.502 | M4b | `repo/plan/abl5_result.md` | `re:^\\| w/o\ team\ records \\|(?: [^\|]+ \\|){5} ([−0-9.-]+) \\|$` | match (rerun) |
-| A-053 | 4.1: removing tracking data lowers R2 of D over team-season averages to | 0.471 | M4b | `repo/plan/abl5_result.md` | `re:^\\| w/o\ tracking\ data \\|(?: [^\|]+ \\|){5} ([−0-9.-]+) \\|$` | match (rerun) |
-| A-054 | 4.1: removing event data lowers R2 of D over team-season averages to | 0.664 | M4b | `repo/plan/abl5_result.md` | `re:^\\| w/o\ event\ data \\|(?: [^\|]+ \\|){5} ([−0-9.-]+) \\|$` | match (rerun) |
 | A-055 | Table 4: Ours, per team-match | 0.203 | M4b | `repo/plan/abl5_result.md` | `re:^\\| Ours \\| [^\|]+ \\| [^\|]+ \\| ([−0-9.-]+) \\|` | match (rerun) |
 | A-056 | Table 4: Ours, per team-season | 0.671 | M4b | `repo/plan/abl5_result.md` | `re:^\\| Ours \\|(?: [^\|]+ \\|){5} ([−0-9.-]+) \\|$` | match (rerun) |
 | A-057 | Table 4: w/o match conditions, per team-match | 0.148 | M4b | `repo/plan/abl5_result.md` | `re:^\\| w/o\ match\ conditions \\| [^\|]+ \\| [^\|]+ \\| ([−0-9.-]+) \\|` | match (rerun) |

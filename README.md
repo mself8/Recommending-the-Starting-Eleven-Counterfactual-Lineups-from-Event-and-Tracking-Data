@@ -149,7 +149,7 @@ write comparison notes under `plan/`.
 | 7 | `fig7_v12.py` | `fig_data_aux.py`; numbers of Section 5.4 `story_anyang35.py` |
 | 8 | `fig6_v25.py` | `pipe/player_points/pred_auxd/make_pred.py` -> `pipe/player_points/final_count.py` -> `AUXTAG=auxd pipe/recommend_auxv/fig6_data_tag.py` |
 | 9 | `fig8_v18.py` | `story_fig8.py` |
-| B1 | `figE1_zones_v2.py` | - |
+| B1 | `figE1_zones_v3.py` | - |
 
 Figures 3-6, 8 and 9 also draw player photos or club emblems, which are not included (see "Not included").
 

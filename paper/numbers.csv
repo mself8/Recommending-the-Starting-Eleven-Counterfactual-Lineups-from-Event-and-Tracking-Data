@@ -45,14 +45,6 @@ A-043,4.1: ... and past minutes reach,0.037,result,M3,repo/plan/results_table3_t
 A-044,"4.1: HIGFormer, which scores a whole roster with one number per match, reaches",0.051,result,M3,repo/plan/results_table3_teamseason.md,re:^\| HIGFormer \|(?:[^|]*\|){5} ([−0-9.-]+) \|$,,"two-season mean, per team-match"
 A-045,4.1: without tracking data it loses the 21 tracking rows,21,setting,PC,repo/plan/numbers_C.json,tensor/rows_by_family/T,,rows T01-T21 of pipe/tensor/config.py
 A-046,4.1: without event data the 51 event and goalkeeper rows are left empty,51,setting,PC,repo/plan/numbers_C.json,tensor/event_and_goalkeeper_rows,,rows E01-E46 and G01-G05 of pipe/tensor/config.py; train_points_def_abl5.py --abl5 events
-A-047,4.1: removing match conditions lowers R2 of D per team-match to,0.148,result,M4b,repo/plan/abl5_result.md,re:^\| w/o\ match\ conditions \| [^|]+ \| [^|]+ \| ([−0-9.-]+) \|,,two-season mean (Table 4)
-A-048,4.1: removing team records lowers R2 of D per team-match to,0.172,result,M4b,repo/plan/abl5_result.md,re:^\| w/o\ team\ records \| [^|]+ \| [^|]+ \| ([−0-9.-]+) \|,,two-season mean (Table 4)
-A-049,4.1: removing tracking data lowers R2 of D per team-match to,0.163,result,M4b,repo/plan/abl5_result.md,re:^\| w/o\ tracking\ data \| [^|]+ \| [^|]+ \| ([−0-9.-]+) \|,,two-season mean (Table 4)
-A-050,4.1: removing event data lowers R2 of D per team-match to,0.198,result,M4b,repo/plan/abl5_result.md,re:^\| w/o\ event\ data \| [^|]+ \| [^|]+ \| ([−0-9.-]+) \|,,two-season mean (Table 4)
-A-051,4.1: removing match conditions lowers R2 of D over team-season averages to,0.656,result,M4b,repo/plan/abl5_result.md,re:^\| w/o\ match\ conditions \|(?: [^|]+ \|){5} ([−0-9.-]+) \|$,,two-season mean (Table 4)
-A-052,4.1: removing team records lowers R2 of D over team-season averages to,0.502,result,M4b,repo/plan/abl5_result.md,re:^\| w/o\ team\ records \|(?: [^|]+ \|){5} ([−0-9.-]+) \|$,,two-season mean (Table 4)
-A-053,4.1: removing tracking data lowers R2 of D over team-season averages to,0.471,result,M4b,repo/plan/abl5_result.md,re:^\| w/o\ tracking\ data \|(?: [^|]+ \|){5} ([−0-9.-]+) \|$,,two-season mean (Table 4)
-A-054,4.1: removing event data lowers R2 of D over team-season averages to,0.664,result,M4b,repo/plan/abl5_result.md,re:^\| w/o\ event\ data \|(?: [^|]+ \|){5} ([−0-9.-]+) \|$,,two-season mean (Table 4)
 A-055,"Table 4: Ours, per team-match",0.203,result,M4b,repo/plan/abl5_result.md,re:^\| Ours \| [^|]+ \| [^|]+ \| ([−0-9.-]+) \|,,two-season mean
 A-056,"Table 4: Ours, per team-season",0.671,result,M4b,repo/plan/abl5_result.md,re:^\| Ours \|(?: [^|]+ \|){5} ([−0-9.-]+) \|$,,two-season mean
 A-057,"Table 4: w/o match conditions, per team-match",0.148,result,M4b,repo/plan/abl5_result.md,re:^\| w/o\ match\ conditions \| [^|]+ \| [^|]+ \| ([−0-9.-]+) \|,,two-season mean
